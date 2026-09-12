@@ -27,6 +27,28 @@ export interface TableData {
   values: Record<string, Cell[]>;
   rowIds: string[];
 }
+/** Host-owned database access. Return a complete result or reject; never truncate. */
+export interface Connector {
+  query(sql: string): Promise<TableData>;
+  discoverSchema(): Promise<DatabaseSchema>;
+}
+export interface DatabaseSchema {
+  tables: DatabaseTable[];
+}
+export interface DatabaseTable {
+  name: string;
+  schema?: string;
+  catalog?: string;
+  kind: "table" | "view";
+  description?: string;
+  columns: DatabaseColumn[];
+}
+/** IDs identify logical fields and must remain stable across discovery calls. */
+export interface DatabaseColumn extends Column {
+  nullable: boolean;
+  nativeType?: string;
+  description?: string;
+}
 export type Expression =
   | { kind: "column"; column: string }
   | { kind: "literal"; value: Cell }

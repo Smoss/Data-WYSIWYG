@@ -85,6 +85,14 @@ it("reuses frames for presentation and widget queries while keeping pages availa
     ],
   };
   expect(await client.execute(styled)).toBe(output);
+  const queryDraft = {
+    ...styled,
+    datasets: styled.datasets.map((ds) => ({
+      ...ds,
+      query: { connectionId: "db", sql: "SELECT x FROM source" },
+    })),
+  };
+  expect(await client.execute(queryDraft)).toBe(output);
   expect(workers[0].messages).toHaveLength(1);
   const page = client.page(source.id, 0);
   const filtered = {

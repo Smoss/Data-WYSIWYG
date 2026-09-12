@@ -1,25 +1,32 @@
+import { widgetTypes, isFilterWidgetType } from "@data-wysiwyg/document";
+import { useRef, useState, type ReactNode } from "react";
 import { uid } from "@data-wysiwyg/data";
 import {
   createWidget,
-  isFilterWidgetType,
-  widgetTypes,
   type DashboardDocument,
   type ExecutionOptions,
   type WidgetType,
 } from "@data-wysiwyg/document";
 import type { WorkerFactory } from "@data-wysiwyg/worker";
-import { useRef, useState, type ReactNode } from "react";
-import { DashboardCanvas } from "./Canvas.js";
-import { ChartEditor } from "./ChartEditor.js";
-import { DatasetEditor } from "./DatasetEditor.js";
-import { PipelineEditor } from "./PipelineEditor.js";
 import {
   useDocumentHistory,
   useEngine,
   type ControlledProps,
 } from "./state.js";
 import { FileUpload } from "./Upload.js";
+import { DatasetEditor } from "./DatasetEditor.js";
+import { PipelineEditor } from "./PipelineEditor.js";
+import { ChartEditor } from "./ChartEditor.js";
+import {
+  QueryDatasetEditor,
+  QuerySessionContext,
+  createQuerySession,
+  connectionError,
+  type Connection,
+} from "./QueryDatasetEditor.js";
+import { DashboardCanvas } from "./Canvas.js";
 export interface DashboardEditorProps extends ControlledProps {
+  connections?: readonly Connection[];
   workerFactory?: WorkerFactory;
   executionOptions?: ExecutionOptions;
   slots?: {
@@ -37,9 +44,13 @@ export function DashboardEditor({
   workerFactory,
   executionOptions,
   slots,
+  connections = [],
 }: DashboardEditorProps) {
   const history = useDocumentHistory(value, onChange);
   const engine = useEngine(value, workerFactory, executionOptions);
+  const [querySession] = useState(createQuerySession);
+  querySession.generation = history.session;
+  const configError = connectionError(connections);
   const [tab, setTab] = useState<"dashboard" | "data">("dashboard"),
     [datasetId, setDatasetId] = useState(""),
     [selected, setSelected] = useState("");
@@ -68,6 +79,24 @@ export function DashboardEditor({
     commit({ ...value, widgets: [...value.widgets, w] });
     setSelected(w.id);
     setTab("dashboard");
+  }
+  function addQueryDataset() {
+    const id = uid();
+    commit({
+      ...value,
+      datasets: [
+        ...value.datasets,
+        {
+          id,
+          name: "Database query",
+          kind: "source",
+          data: { columns: [], values: {}, rowIds: [] },
+          query: { connectionId: connections[0].id, sql: "" },
+        },
+      ],
+    });
+    setDatasetId(id);
+    setTab("data");
   }
   function addDerivedDataset() {
     if (!dataset) return;
@@ -126,190 +155,214 @@ export function DashboardEditor({
     });
   }
   return (
-    <div className={`dw-root dw-editor ${className}`}>
-      <header className="dw-toolbar">
-        <div className="dw-brand">
-          <span className="dw-logo">▥</span>
-          <strong>Data studio</strong>
-          <small>EDITOR</small>
-        </div>
-        <nav aria-label="Editor view">
-          <button
-            type="button"
-            aria-pressed={tab === "dashboard"}
-            onClick={() => setTab("dashboard")}
-          >
-            Dashboard
-          </button>
-          <button
-            type="button"
-            aria-pressed={tab === "data"}
-            onClick={() => setTab("data")}
-          >
-            Datasets <span>{value.datasets.length}</span>
-          </button>
-        </nav>
-        <div className="dw-toolbar-actions">
-          <button
-            type="button"
-            onClick={history.undo}
-            disabled={!history.canUndo}
-          >
-            Undo
-          </button>
-          <button
-            type="button"
-            onClick={history.redo}
-            disabled={!history.canRedo}
-          >
-            Redo
-          </button>
-          <FileUpload
-            value={value}
-            onChange={commit}
-            workerFactory={workerFactory}
-            renderTrigger={slots?.upload}
-          />
-          {slots?.toolbar?.({ value, onChange: commit })}
-        </div>
-      </header>
-      <div className="dw-workspace">
-        <aside className="dw-sidebar">
-          <h3>
-            Datasets <small>{value.datasets.length}</small>
-          </h3>
-          {value.datasets.map((d) => (
+    <QuerySessionContext.Provider value={querySession}>
+      <div className={`dw-root dw-editor ${className}`}>
+        <header className="dw-toolbar">
+          <div className="dw-brand">
+            <span className="dw-logo">▥</span>
+            <strong>Data studio</strong>
+            <small>EDITOR</small>
+          </div>
+          <nav aria-label="Editor view">
             <button
               type="button"
-              className={`dw-dataset-item ${dataset?.id === d.id ? "is-active" : ""}`}
-              key={d.id}
-              onClick={() => {
-                setDatasetId(d.id);
-                setTab("data");
-              }}
+              aria-pressed={tab === "dashboard"}
+              onClick={() => setTab("dashboard")}
             >
-              <span>
-                {d.kind === "source" ? "▦" : "↳"} {d.name}
-              </span>
-              <small>
-                {engine.result?.datasets[d.id]?.length.toLocaleString() ?? "—"}{" "}
-                rows
-              </small>
+              Dashboard
             </button>
-          ))}
-          {!value.datasets.length && (
-            <p className="dw-muted">Start with a CSV or JSON file.</p>
-          )}
-          {dataset && (
             <button
               type="button"
-              className="dw-wide"
-              onClick={addDerivedDataset}
+              aria-pressed={tab === "data"}
+              onClick={() => setTab("data")}
             >
-              ＋ Derived dataset
+              Datasets <span>{value.datasets.length}</span>
             </button>
-          )}
-          <h3>Add widget</h3>
-          <div className="dw-widget-palette">
-            {widgetTypes.map((t) => (
+          </nav>
+          <div className="dw-toolbar-actions">
+            <button
+              type="button"
+              onClick={history.undo}
+              disabled={!history.canUndo}
+            >
+              Undo
+            </button>
+            <button
+              type="button"
+              onClick={history.redo}
+              disabled={!history.canRedo}
+            >
+              Redo
+            </button>
+            {connections.length > 0 && (
               <button
                 type="button"
-                key={t}
-                disabled={!value.datasets.length}
-                onClick={() => addWidget(t)}
+                disabled={!!configError}
+                onClick={addQueryDataset}
               >
-                {t.replace("-", " ")}
+                Database query
+              </button>
+            )}
+            <FileUpload
+              value={value}
+              onChange={commit}
+              workerFactory={workerFactory}
+              renderTrigger={slots?.upload}
+            />
+            {slots?.toolbar?.({ value, onChange: commit })}
+          </div>
+        </header>
+        <div className="dw-workspace">
+          <aside className="dw-sidebar">
+            <h3>
+              Datasets <small>{value.datasets.length}</small>
+            </h3>
+            {value.datasets.map((d) => (
+              <button
+                type="button"
+                className={`dw-dataset-item ${dataset?.id === d.id ? "is-active" : ""}`}
+                key={d.id}
+                onClick={() => {
+                  setDatasetId(d.id);
+                  setTab("data");
+                }}
+              >
+                <span>
+                  {d.kind === "source" ? (d.query ? "SQL" : "▦") : "↳"} {d.name}
+                </span>
+                <small>
+                  {engine.result?.datasets[d.id]?.length.toLocaleString() ??
+                    "—"}{" "}
+                  rows
+                </small>
               </button>
             ))}
-          </div>
-          <p className="dw-local-note">
-            Local processing
-            <br />
-            <span>Persistence belongs to your app.</span>
-          </p>
-        </aside>
-        <main className="dw-main">
-          <div className="dw-status" aria-live="polite">
-            {engine.pending ? (
-              <>
-                <span>Processing data…</span>
-                <button type="button" onClick={engine.cancel}>
-                  Cancel
-                </button>
-              </>
-            ) : engine.error ? (
-              <span role="alert">{engine.error}</span>
-            ) : (
-              <span>
-                {value.datasets.length} datasets · {value.widgets.length}{" "}
-                widgets
-              </span>
+            {!value.datasets.length && (
+              <p className="dw-muted">Upload a file or add a database query.</p>
             )}
-          </div>
-          {tab === "dashboard" ? (
-            <DashboardCanvas
-              value={value}
-              result={engine.result}
-              onChange={commit}
-              selected={selected}
-              onSelect={setSelected}
-            />
-          ) : dataset ? (
-            <>
-              <div className="dw-dataset-actions">
-                <label>
-                  Dataset name
-                  <input
-                    value={dataset.name}
-                    onChange={(e) => renameDataset(e.target.value)}
-                  />
-                </label>
-                <button type="button" onClick={deleteDataset}>
-                  Delete dataset
+            {dataset && (
+              <button
+                type="button"
+                className="dw-wide"
+                onClick={addDerivedDataset}
+              >
+                ＋ Derived dataset
+              </button>
+            )}
+            <h3>Add widget</h3>
+            <div className="dw-widget-palette">
+              {widgetTypes.map((t) => (
+                <button
+                  type="button"
+                  key={t}
+                  disabled={!value.datasets.length}
+                  onClick={() => addWidget(t)}
+                >
+                  {t.replace("-", " ")}
                 </button>
-              </div>
-              <DatasetEditor
+              ))}
+            </div>
+            <p className="dw-local-note">
+              Local processing
+              <br />
+              <span>Persistence belongs to your app.</span>
+            </p>
+          </aside>
+          <main className="dw-main">
+            {configError && <p role="alert">{configError}</p>}
+            <div className="dw-status" aria-live="polite">
+              {engine.pending ? (
+                <>
+                  <span>Processing data…</span>
+                  <button type="button" onClick={engine.cancel}>
+                    Cancel
+                  </button>
+                </>
+              ) : engine.error ? (
+                <span role="alert">{engine.error}</span>
+              ) : (
+                <span>
+                  {value.datasets.length} datasets · {value.widgets.length}{" "}
+                  widgets
+                </span>
+              )}
+            </div>
+            {tab === "dashboard" ? (
+              <DashboardCanvas
                 value={value}
+                result={engine.result}
                 onChange={commit}
-                datasetId={dataset.id}
-                client={engine.client}
-                info={engine.result?.datasets[dataset.id]}
+                selected={selected}
+                onSelect={setSelected}
               />
-              {dataset.kind === "derived" && (
-                <PipelineEditor
+            ) : dataset ? (
+              <>
+                <div className="dw-dataset-actions">
+                  <label>
+                    Dataset name
+                    <input
+                      value={dataset.name}
+                      onChange={(e) => renameDataset(e.target.value)}
+                    />
+                  </label>
+                  <button type="button" onClick={deleteDataset}>
+                    Delete dataset
+                  </button>
+                </div>
+                {dataset.kind === "source" && dataset.query && (
+                  <QueryDatasetEditor
+                    value={value}
+                    onChange={commit}
+                    datasetId={dataset.id}
+                    connections={connections}
+                    executionOptions={executionOptions}
+                  />
+                )}
+                <DatasetEditor
                   value={value}
                   onChange={commit}
                   datasetId={dataset.id}
-                  datasets={engine.result?.datasets ?? {}}
+                  client={engine.client}
+                  info={engine.result?.datasets[dataset.id]}
                 />
-              )}
-            </>
-          ) : (
-            <p className="dw-empty">Upload a dataset to get started.</p>
-          )}
-        </main>
-        {tab === "dashboard" && (
-          <aside className="dw-right">
-            <ChartEditor
-              value={value}
-              onChange={commit}
-              widgetId={selected}
-              datasets={engine.result?.datasets ?? {}}
-            />
-            {widget && (
-              <div className="dw-widget-actions">
-                <button type="button" onClick={duplicateWidget}>
-                  Duplicate widget
-                </button>
-                <button type="button" onClick={deleteWidget}>
-                  Delete widget
-                </button>
-              </div>
+                {dataset.kind === "derived" && (
+                  <PipelineEditor
+                    value={value}
+                    onChange={commit}
+                    datasetId={dataset.id}
+                    datasets={engine.result?.datasets ?? {}}
+                  />
+                )}
+              </>
+            ) : (
+              <p className="dw-empty">
+                Upload a file or add a database query to get started.
+              </p>
             )}
-          </aside>
-        )}
+          </main>
+          {tab === "dashboard" && (
+            <aside className="dw-right">
+              <ChartEditor
+                value={value}
+                onChange={commit}
+                widgetId={selected}
+                datasets={engine.result?.datasets ?? {}}
+              />
+              {widget && (
+                <div className="dw-widget-actions">
+                  <button type="button" onClick={duplicateWidget}>
+                    Duplicate widget
+                  </button>
+                  <button type="button" onClick={deleteWidget}>
+                    Delete widget
+                  </button>
+                </div>
+              )}
+            </aside>
+          )}
+        </div>
       </div>
-    </div>
+    </QuerySessionContext.Provider>
   );
 }
 export interface DashboardViewerProps {
