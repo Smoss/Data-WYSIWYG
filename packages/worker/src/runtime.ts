@@ -2,6 +2,8 @@ import { DataFrame, importData } from "@data-wysiwyg/data";
 import { executeDocument, evaluateWidget } from "@data-wysiwyg/document";
 import type { Request, Response, ExecutionResult } from "./protocol.js";
 let frames = new Map<string, DataFrame>();
+let datasets: ExecutionResult["datasets"] = {};
+let errors: Record<string, string> = {};
 const scope = globalThis as unknown as {
   onmessage: (event: MessageEvent<Request>) => void;
   postMessage: (response: Response) => void;
@@ -16,10 +18,11 @@ scope.onmessage = ({ data: r }) => {
       if (!f) throw new Error("Dataset not available");
       value = f.page(r.offset, r.limit);
     } else {
-      const out = executeDocument(r.document, r.options);
-      frames = out.frames;
-      value = {
-        datasets: Object.fromEntries(
+      if (r.kind === "execute") {
+        const out = executeDocument(r.document, r.options);
+        frames = out.frames;
+        errors = out.errors;
+        datasets = Object.fromEntries(
           r.document.datasets.map((ds) => {
             const f = frames.get(ds.id);
             return [
@@ -31,18 +34,22 @@ scope.onmessage = ({ data: r }) => {
               },
             ];
           }),
-        ),
+        );
+      }
+      const widgets = r.kind === "execute" ? r.document.widgets : r.widgets;
+      value = {
+        datasets,
         widgets: Object.fromEntries(
-          r.document.widgets.map((w) => [
+          widgets.map((w) => [
             w.id,
             frames.has(w.datasetId)
-              ? evaluateWidget(frames.get(w.datasetId)!, w, r.document.widgets)
+              ? evaluateWidget(frames.get(w.datasetId)!, w, widgets)
               : {
                   rows: [],
                   columns: [],
                   total: 0,
                   sampled: false,
-                  error: out.errors[w.datasetId] ?? "Choose a dataset",
+                  error: errors[w.datasetId] ?? "Choose a dataset",
                 },
           ]),
         ),

@@ -102,3 +102,43 @@ it("normalizes imported datetime cells into UTC without mutating input", () => {
     "2024-01-01T10:00:00+02:00",
   );
 });
+
+it("keeps aggregate identity independent of labels and source IDs", () => {
+  const frame = new DataFrame({
+    columns: [
+      { id: "__measure", name: "Value", type: "string" },
+      { id: "__measure:2", name: "Value 2", type: "number" },
+    ],
+    values: { __measure: ["A", "A", "B"], "__measure:2": [2, 3, 7] },
+    rowIds: ["a", "b", "c"],
+  });
+  const widget = {
+    ...createWidget("bar", "d"),
+    x: "__measure",
+    y: "__measure:2",
+    aggregate: "sum" as const,
+  };
+  const before = frame.toJSON();
+  const result = evaluateWidget(frame, widget, []);
+  expect(result.error).toBeUndefined();
+  expect(result.rows).toEqual([
+    { x: "A", y: 5 },
+    { x: "B", y: 7 },
+  ]);
+  const measure = result.columns.find((c) => c.id !== widget.x)!;
+  expect(measure.id).not.toBe(widget.x);
+  expect(measure.name).not.toBe("Value");
+  expect(evaluateWidget(frame, widget, []).columns).toEqual(result.columns);
+  const renamed = new DataFrame({
+    ...before,
+    columns: before.columns.map((c) => ({
+      ...c,
+      name: c.id === widget.x ? "Category" : "Amount",
+    })),
+  });
+  const next = evaluateWidget(renamed, widget, []);
+  expect(next.rows).toEqual(result.rows);
+  expect(next.columns.find((c) => c.id !== widget.x)?.id).toBe(measure.id);
+  expect(next.columns.find((c) => c.id !== widget.x)?.name).toBe("Value");
+  expect(frame.toJSON()).toEqual(before);
+});

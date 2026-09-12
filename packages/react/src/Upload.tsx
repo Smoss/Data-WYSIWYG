@@ -107,7 +107,11 @@ export function FileUpload({
       {renderTrigger ? (
         renderTrigger(() => input.current?.click())
       ) : (
-        <button className="dw-primary" onClick={() => input.current?.click()}>
+        <button
+          type="button"
+          className="dw-primary"
+          onClick={() => input.current?.click()}
+        >
           Upload dataset
         </button>
       )}
@@ -139,7 +143,7 @@ export function FileUpload({
           >
             <header>
               <h2>Import {file.name}</h2>
-              <button autoFocus onClick={close}>
+              <button type="button" autoFocus onClick={close}>
                 Cancel
               </button>
             </header>
@@ -205,6 +209,7 @@ export function FileUpload({
             )}
             <footer>
               <button
+                type="button"
                 className="dw-primary"
                 disabled={!preview || pending || !!error}
                 onClick={() => {

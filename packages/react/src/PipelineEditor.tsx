@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import {
   uid,
-  joinColumns,
+  stepColumns,
   col,
   lit,
   binary,
@@ -299,27 +299,12 @@ export function PipelineEditor({
   let columns: Column[] = [...(allInfo[ds.sourceId]?.columns ?? [])];
   const inputs = ds.steps.map((s) => {
     const input = columns;
-    if (s.kind === "select")
-      columns = columns.filter((c) => s.columns.includes(c.id));
-    if (s.kind === "derive")
-      columns = [...columns.filter((c) => c.id !== s.column.id), s.column];
-    if (s.kind === "group")
-      columns = [
-        ...columns.filter((c) => s.keys.includes(c.id)),
-        ...s.aggregates.map((a) => ({
-          id: a.id,
-          name: a.name,
-          type:
-            (a.op === "min" || a.op === "max"
-              ? columns.find((c) => c.id === a.column)?.type
-              : "number") ?? ("number" as DataType),
-        })),
-      ];
-    if (s.kind === "join")
-      columns = [
-        ...columns,
-        ...joinColumns(columns, allInfo[s.datasetId]?.columns ?? [], s.id),
-      ];
+    try {
+      columns = stepColumns(columns, s, (id) => allInfo[id]?.columns ?? []);
+    } catch {
+      // A broken reference remains editable; execution supplies the error.
+      columns = [];
+    }
     return input;
   });
   function add(kind: Step["kind"]) {
@@ -405,6 +390,7 @@ export function PipelineEditor({
               </strong>
               <span>
                 <button
+                  type="button"
                   aria-label={`Move step ${i + 1} up`}
                   disabled={!i}
                   onClick={() => {
@@ -416,6 +402,7 @@ export function PipelineEditor({
                   ↑
                 </button>
                 <button
+                  type="button"
                   aria-label={`Move step ${i + 1} down`}
                   disabled={i === ds.steps.length - 1}
                   onClick={() => {
@@ -427,6 +414,7 @@ export function PipelineEditor({
                   ↓
                 </button>
                 <button
+                  type="button"
                   aria-label={`Remove step ${i + 1}`}
                   onClick={() => update(ds.steps.filter((t) => t.id !== s.id))}
                 >
@@ -591,6 +579,7 @@ export function PipelineEditor({
                       }
                     />
                     <button
+                      type="button"
                       onClick={() =>
                         change({
                           ...s,
@@ -603,6 +592,7 @@ export function PipelineEditor({
                   </div>
                 ))}
                 <button
+                  type="button"
                   onClick={() =>
                     change({
                       ...s,

@@ -87,7 +87,10 @@ export function useEngine(
     error?: string;
   }>({ pending: true });
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      client.cancel();
+      return;
+    }
     const rev = ++revision.current;
     setState({ pending: true });
     client.execute(value, options).then(
@@ -101,7 +104,6 @@ export function useEngine(
     );
     return () => {
       revision.current++;
-      client.cancel();
     };
   }, [value, client, options?.maxRows, enabled]);
   useEffect(() => () => client.dispose(), [client]);

@@ -135,7 +135,7 @@ result.records(); // [{ region: 'North', Total: 25 }]
 
 `editSourceCell(document, datasetId, rowId, columnId, value)` from the document package updates a source cell while sharing unaffected columns with the previous document.
 
-Methods return new frames: `select`, `filter`, `sort`, `derive`, `edit`, `group`, `join`, and `sample`. `toJSON` returns an independent column-oriented snapshot; `page` returns a bounded slice. Source rows, columns, datasets, and steps have stable identifiers. Renaming a dataset or output column does not change its identifier.
+Methods return new frames: `select`, `filter`, `sort`, `derive`, `edit`, `group`, `join`, and `sample`. `toJSON` returns an independent column-oriented snapshot; `page` returns a bounded slice. Source rows, columns, datasets, and steps have stable identifiers. Renaming a dataset or output column does not change its identifier. `stepColumns(columns, step, resolve)` infers output columns without processing rows, using the same ordering and type rules as the dataframe methods; `resolve(datasetId)` supplies the other dataset's columns for joins.
 
 - Types: string, finite number, boolean, datetime, each nullable.
 - Arithmetic requires numbers. Comparisons require compatible types. Null operands propagate null; filters retain only `true`. `isNull` explicitly selects missing values.
@@ -157,7 +157,9 @@ const workerFactory = () =>
 // data-worker.ts: import '@data-wysiwyg/worker/runtime';
 ```
 
-Keep the factory reference stable. `EngineClient.execute` and `import` cancel preceding work by terminating the worker. Requests are correlated by monotonically increasing IDs; React also rejects stale document revisions. `page` reads cached derived results in bounded slices. `cancel` rejects outstanding promises with `AbortError`; `dispose` releases the worker. The low-level synchronous data API also works in Node.
+Keep the factory reference stable. `EngineClient.execute` reuses completed frames when dataset IDs, source data references, derived source IDs, step-array references, and the effective `maxRows` limit are unchanged. Title, color, legend, axis-label, and layout edits reuse widget results; query changes such as fields, aggregation, or filters send only widgets to the existing worker. Filter titles are reevaluated because they appear in error messages. Dataset names do not require regeneration.
+
+Treat documents as immutable: replace source data or step arrays when changing their contents. Reconstructed data or step arrays conservatively trigger regeneration. Preparation changes, or a new execution before initial preparation completes, terminate obsolete work and rebuild frames. Superseded widget queries reject with `AbortError` without discarding frames or cancelling page reads. `import` and explicit `cancel` terminate the worker and clear its cache; `dispose` releases it. Requests are correlated by monotonically increasing IDs; React also rejects stale document revisions. `page` reads cached derived results in bounded slices. The low-level synchronous data API also works in Node.
 
 V1 targets 100,000-row source datasets. `executionOptions.maxRows` defaults to 1,000,000 for intermediate/output rows, including join expansion. It is a row guard, not a byte-memory quota. The host should impose upload-size limits appropriate to its users and device budget. Imports must fit in browser memory.
 

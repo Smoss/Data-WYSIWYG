@@ -368,18 +368,28 @@ export function evaluateWidget(
       };
     }
     let data = filteredFrame(frame, w.datasetId, widgets);
+    let measure = w.y;
     if (w.type !== "table") {
       if (w.type !== "kpi" && !w.x) throw new Error("Choose an X field");
-      if (w.aggregate && w.aggregate !== "none")
+      if (w.aggregate && w.aggregate !== "none") {
+        // Identity and display name are independent; neither reserves a source
+        // column name or ID. Keep the allocated ID as the result binding.
+        const columns = data.columns;
+        measure = "__measure";
+        for (let suffix = 2; columns.some((c) => c.id === measure); suffix++)
+          measure = `__measure:${suffix}`;
+        let label = "Value";
+        for (let suffix = 2; columns.some((c) => c.name === label); suffix++)
+          label = `Value ${suffix}`;
         data = data.group(w.type === "kpi" ? [] : [w.x!], [
           {
-            id: "__measure",
-            name: "Value",
+            id: measure,
+            name: label,
             op: w.aggregate,
             column: w.aggregate === "count" ? undefined : w.y,
           },
         ]);
-      else if (!w.y) throw new Error("Choose a Y field");
+      } else if (!w.y) throw new Error("Choose a Y field");
       if (w.type === "kpi" && (!w.aggregate || w.aggregate === "none"))
         throw new Error("Choose an aggregation for the metric");
     }
@@ -393,8 +403,7 @@ export function evaluateWidget(
       data = data.sample(Math.min(5000, w.sample));
       sampled = true;
     }
-    const d = data.toJSON(),
-      measure = w.aggregate && w.aggregate !== "none" ? "__measure" : w.y;
+    const d = data.toJSON();
     if (w.type !== "table") {
       if (!data.columns.some((c) => c.id === measure))
         throw new Error("Unknown Y field");

@@ -176,3 +176,49 @@ it("treats prototype-like field names as ordinary columns and missing cells as n
     { constructor: null, toString: null },
   ]);
 });
+
+it("infers transformation schemas using the dataframe output order and types", async () => {
+  const { stepColumns } = await import("@data-wysiwyg/data");
+  const frame = DataFrame.fromRecords([{ a: "A", b: 1 }]);
+  const right = DataFrame.fromRecords([{ a: "A", b: 2 }]);
+  const steps: import("@data-wysiwyg/data").Step[] = [
+    { id: "select", kind: "select", columns: ["c1", "c0"] },
+    {
+      id: "derive",
+      kind: "derive",
+      column: { id: "c1", name: "Number", type: "number" },
+      expression: lit(3),
+    },
+    {
+      id: "group",
+      kind: "group",
+      keys: ["c1", "c0"],
+      aggregates: [{ id: "min", name: "Minimum", op: "min", column: "c0" }],
+    },
+    {
+      id: "join",
+      kind: "join",
+      datasetId: "right",
+      left: "c0",
+      right: "c0",
+      how: "left",
+    },
+    { id: "filter", kind: "filter", expression: lit(true) },
+    { id: "sort", kind: "sort", column: "c1", descending: true },
+  ];
+  const { applyStep } = await import("@data-wysiwyg/document");
+  for (const step of steps)
+    expect(stepColumns(frame.columns, step, () => right.columns)).toEqual(
+      applyStep(frame, step, () => right).columns,
+    );
+  expect(
+    stepColumns(frame.columns, steps[0], () => []).map((c) => c.id),
+  ).toEqual(["c1", "c0"]);
+  expect(() =>
+    stepColumns(
+      frame.columns,
+      { id: "bad", kind: "select", columns: ["missing"] },
+      () => [],
+    ),
+  ).toThrow("Unknown column");
+});

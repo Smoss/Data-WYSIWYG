@@ -3,6 +3,7 @@ import type {
   DashboardDocument,
   ExecutionOptions,
   WidgetResult,
+  Widget,
 } from "@data-wysiwyg/document";
 export interface DatasetInfo {
   columns: Column[];
@@ -15,6 +16,7 @@ export interface ExecutionResult {
 }
 export type Request = { id: number } & (
   | { kind: "execute"; document: DashboardDocument; options?: ExecutionOptions }
+  | { kind: "evaluate"; widgets: Widget[] }
   | {
       kind: "import";
       text: string;

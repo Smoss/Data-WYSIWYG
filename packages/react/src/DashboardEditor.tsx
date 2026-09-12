@@ -77,20 +77,33 @@ export function DashboardEditor({
         </div>
         <nav aria-label="Editor view">
           <button
+            type="button"
             aria-pressed={tab === "dashboard"}
             onClick={() => setTab("dashboard")}
           >
             Dashboard
           </button>
-          <button aria-pressed={tab === "data"} onClick={() => setTab("data")}>
+          <button
+            type="button"
+            aria-pressed={tab === "data"}
+            onClick={() => setTab("data")}
+          >
             Datasets <span>{value.datasets.length}</span>
           </button>
         </nav>
         <div className="dw-toolbar-actions">
-          <button onClick={history.undo} disabled={!history.canUndo}>
+          <button
+            type="button"
+            onClick={history.undo}
+            disabled={!history.canUndo}
+          >
             Undo
           </button>
-          <button onClick={history.redo} disabled={!history.canRedo}>
+          <button
+            type="button"
+            onClick={history.redo}
+            disabled={!history.canRedo}
+          >
             Redo
           </button>
           <FileUpload
@@ -109,6 +122,7 @@ export function DashboardEditor({
           </h3>
           {value.datasets.map((d) => (
             <button
+              type="button"
               className={`dw-dataset-item ${dataset?.id === d.id ? "is-active" : ""}`}
               key={d.id}
               onClick={() => {
@@ -130,6 +144,7 @@ export function DashboardEditor({
           )}
           {dataset && (
             <button
+              type="button"
               className="dw-wide"
               onClick={() => {
                 const id = uid();
@@ -157,6 +172,7 @@ export function DashboardEditor({
           <div className="dw-widget-palette">
             {widgetTypes.map((t) => (
               <button
+                type="button"
                 key={t}
                 disabled={!value.datasets.length}
                 onClick={() => addWidget(t)}
@@ -176,7 +192,9 @@ export function DashboardEditor({
             {engine.pending ? (
               <>
                 <span>Processing data…</span>
-                <button onClick={engine.cancel}>Cancel</button>
+                <button type="button" onClick={engine.cancel}>
+                  Cancel
+                </button>
               </>
             ) : engine.error ? (
               <span role="alert">{engine.error}</span>
@@ -215,6 +233,7 @@ export function DashboardEditor({
                   />
                 </label>
                 <button
+                  type="button"
                   onClick={() =>
                     commit({
                       ...value,
@@ -258,6 +277,7 @@ export function DashboardEditor({
             {widget && (
               <div className="dw-widget-actions">
                 <button
+                  type="button"
                   onClick={() => {
                     const copy = {
                       ...widget,
@@ -275,6 +295,7 @@ export function DashboardEditor({
                   Duplicate widget
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
                     commit({
                       ...value,

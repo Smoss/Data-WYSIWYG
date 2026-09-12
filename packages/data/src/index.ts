@@ -342,7 +342,7 @@ export class DataFrame {
   }
   select(ids: string[]): DataFrame {
     return new DataFrame({
-      columns: ids.map((id) => this.require(id)),
+      columns: selectColumns(this.columns, ids),
       values: Object.fromEntries(ids.map((id) => [id, this.data.values[id]])),
       rowIds: this.data.rowIds,
     });
@@ -376,7 +376,7 @@ export class DataFrame {
   }
   derive(column: Column, expression: Expression): DataFrame {
     this.check(expression);
-    const columns = this.columns.filter((c) => c.id !== column.id);
+    const columns = deriveColumns(this.columns, column);
     const values = {
       ...this.data.values,
       [column.id]: Array.from({ length: this.length }, (_, i) =>
@@ -387,7 +387,7 @@ export class DataFrame {
       ),
     };
     return new DataFrame({
-      columns: [...columns, column],
+      columns,
       values,
       rowIds: this.data.rowIds,
     });
@@ -412,7 +412,7 @@ export class DataFrame {
     aggregates: Aggregate[],
     maxRows = 1_000_000,
   ): DataFrame {
-    const columns = keys.map((k) => this.require(k));
+    const outColumns = groupColumns(this.columns, keys, aggregates);
     aggregates.forEach((a) => {
       if (a.op !== "count" && !a.column)
         throw new Error(`${a.op} requires a column`);
@@ -434,17 +434,6 @@ export class DataFrame {
         groups.set(key, [i]);
       }
     }
-    const outColumns = [
-      ...columns,
-      ...aggregates.map((a) => ({
-        id: a.id,
-        name: a.name,
-        type:
-          (a.op === "min" || a.op === "max") && a.column
-            ? this.require(a.column).type
-            : ("number" as DataType),
-      })),
-    ];
     const values: Record<string, Cell[]> = Object.fromEntries(
       outColumns.map((c) => [c.id, []]),
     );
@@ -653,4 +642,65 @@ export function joinColumns(
     names.add(name);
     return { ...c, id: `${namespace}:${c.id}`, name };
   });
+}
+
+function selectColumns(
+  columns: readonly Column[],
+  ids: readonly string[],
+): Column[] {
+  return ids.map((id) => {
+    const column = columns.find((c) => c.id === id);
+    if (!column) throw new Error(`Unknown column: ${id}`);
+    return column;
+  });
+}
+function deriveColumns(columns: readonly Column[], column: Column): Column[] {
+  return [...columns.filter((c) => c.id !== column.id), column];
+}
+function groupColumns(
+  columns: readonly Column[],
+  keys: string[],
+  aggregates: Aggregate[],
+): Column[] {
+  return [
+    ...selectColumns(columns, keys),
+    ...aggregates.map((a): Column => ({
+      id: a.id,
+      name: a.name,
+      type:
+        (a.op === "min" || a.op === "max") && a.column
+          ? selectColumns(columns, [a.column])[0].type
+          : "number",
+    })),
+  ];
+}
+
+/** Infer output columns without executing rows, using the dataframe's schema rules.
+ * Missing references throw so callers can distinguish unavailable schemas.
+ */
+export function stepColumns(
+  columns: readonly Column[],
+  step: Step,
+  resolve: (datasetId: string) => readonly Column[],
+): Column[] {
+  switch (step.kind) {
+    case "select":
+      return selectColumns(columns, step.columns);
+    case "derive":
+      return deriveColumns(columns, step.column);
+    case "group":
+      return groupColumns(columns, step.keys, step.aggregates);
+    case "join":
+      return [
+        ...columns,
+        ...joinColumns(columns, resolve(step.datasetId), step.id),
+      ];
+    case "filter":
+    case "sort":
+      return [...columns];
+    default: {
+      const unsupported: never = step;
+      throw new Error(`Unsupported step: ${JSON.stringify(unsupported)}`);
+    }
+  }
 }

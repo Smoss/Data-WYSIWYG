@@ -166,3 +166,114 @@ it("cancels and suppresses stale engine results after document replacement", asy
   act(() => workers[1].reply());
   await waitFor(() => expect(result.current.pending).toBe(false));
 });
+
+it("keeps the prepared worker when the host changes presentation", async () => {
+  class Fake {
+    onmessage?: (event: { data: unknown }) => void;
+    messages: { id: number }[] = [];
+    terminate = vi.fn();
+    postMessage(message: { id: number }) {
+      this.messages.push(message);
+    }
+  }
+  const workers: Fake[] = [];
+  const factory = () => {
+    const worker = new Fake();
+    workers.push(worker);
+    return worker as unknown as Worker;
+  };
+  const value = fixture();
+  const output = { datasets: {}, widgets: {} };
+  const { result, rerender, unmount } = renderHook(
+    ({ value }) => useEngine(value, factory),
+    { initialProps: { value } },
+  );
+  act(() =>
+    workers[0].onmessage?.({
+      data: { id: workers[0].messages[0].id, ok: true, value: output },
+    }),
+  );
+  await waitFor(() => expect(result.current.pending).toBe(false));
+  rerender({
+    value: {
+      ...value,
+      widgets: value.widgets.map((w) => ({
+        ...w,
+        title: "Renamed",
+        color: "#000000",
+      })),
+    },
+  });
+  await waitFor(() => expect(result.current.pending).toBe(false));
+  expect(result.current.result).toBe(output);
+  expect(workers).toHaveLength(1);
+  expect(workers[0].messages).toHaveLength(1);
+  expect(workers[0].terminate).not.toHaveBeenCalled();
+  unmount();
+  expect(workers[0].terminate).toHaveBeenCalled();
+});
+
+it("upload actions do not submit a surrounding host form", async () => {
+  const { FileUpload } = await import("../packages/react/src/Upload");
+  const submit = vi.fn((event: React.FormEvent) => event.preventDefault());
+  render(
+    <form onSubmit={submit}>
+      <FileUpload value={fixture()} onChange={() => {}} />
+    </form>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Upload dataset" }));
+  expect(submit).not.toHaveBeenCalled();
+});
+
+it.each(["select", "group"] as const)(
+  "appending select-all preserves %s output order inside a host form",
+  async (kind) => {
+    const { PipelineEditor } =
+      await import("../packages/react/src/PipelineEditor");
+    const { executeDocument } = await import("@data-wysiwyg/document");
+    const source = createSource(
+      "Source",
+      DataFrame.fromRecords([{ a: 1, b: 2 }]).toJSON(),
+    );
+    const step =
+      kind === "select"
+        ? { id: "first", kind, columns: ["c1", "c0"] }
+        : { id: "first", kind, keys: ["c1", "c0"], aggregates: [] };
+    const derived = {
+      id: "derived",
+      name: "Derived",
+      kind: "derived" as const,
+      sourceId: source.id,
+      steps: [step],
+    };
+    const value: DashboardDocument = {
+      version: 1,
+      datasets: [source, derived],
+      widgets: [],
+    };
+    const change = vi.fn();
+    const submit = vi.fn((event: React.FormEvent) => event.preventDefault());
+    render(
+      <form onSubmit={submit}>
+        <PipelineEditor
+          value={value}
+          onChange={change}
+          datasetId={derived.id}
+          datasets={{}}
+        />
+      </form>,
+    );
+    fireEvent.change(screen.getByLabelText("Add transformation"), {
+      target: { value: "select" },
+    });
+    const next = change.mock.calls[0][0];
+    expect(
+      executeDocument(next)
+        .frames.get(derived.id)
+        ?.columns.map((c) => c.id),
+    ).toEqual(["c1", "c0"]);
+    fireEvent.click(screen.getByRole("button", { name: "Remove step 1" }));
+    expect(change).toHaveBeenCalledTimes(2);
+    expect(submit).not.toHaveBeenCalled();
+  },
+);

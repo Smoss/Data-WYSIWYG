@@ -311,6 +311,7 @@ export function DashboardCanvas({
                   <strong>{w.title}</strong>
                 ) : (
                   <button
+                    type="button"
                     className="dw-widget-title"
                     aria-label={`Select ${w.title}`}
                     onClick={() => onSelect?.(w.id)}
