@@ -1,0 +1,28 @@
+import type { DataType, TableData, Column } from "@data-wysiwyg/data";
+import type {
+  DashboardDocument,
+  ExecutionOptions,
+  WidgetResult,
+} from "@data-wysiwyg/document";
+export interface DatasetInfo {
+  columns: Column[];
+  length: number;
+  error?: string;
+}
+export interface ExecutionResult {
+  datasets: Record<string, DatasetInfo>;
+  widgets: Record<string, WidgetResult>;
+}
+export type Request = { id: number } & (
+  | { kind: "execute"; document: DashboardDocument; options?: ExecutionOptions }
+  | {
+      kind: "import";
+      text: string;
+      format: "csv" | "json";
+      overrides?: Record<string, DataType>;
+    }
+  | { kind: "page"; datasetId: string; offset: number; limit: number }
+);
+export type Response =
+  | { id: number; ok: true; value: ExecutionResult | TableData }
+  | { id: number; ok: false; error: string };

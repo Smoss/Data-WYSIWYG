@@ -1,0 +1,1454 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Data WYSIWYG — Local developer docs</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="docs.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to documentation</a>
+    <aside class="sidebar">
+      <a class="brand" href="#top"
+        ><span class="logo">▥</span
+        ><span>Data WYSIWYG<small>DEVELOPER DOCS</small></span></a
+      ><label class="search-label" for="search">Find a guide</label>
+      <div class="search-wrap">
+        <input
+          id="search"
+          type="search"
+          placeholder="Search topics or APIs…"
+          autocomplete="off"
+        /><kbd>/</kbd>
+      </div>
+      <p id="search-status" role="status" aria-live="polite"></p>
+      <nav aria-label="Documentation">
+        <a href="#start"><span>01</span>Quick start</a
+        ><a href="#state"><span>02</span>State & documents</a
+        ><a href="#components"><span>03</span>React components</a
+        ><a href="#data"><span>04</span>Dataframe & files</a
+        ><a href="#pipelines"><span>05</span>Expressions & pipelines</a
+        ><a href="#charts"><span>06</span>Charts & filters</a
+        ><a href="#workers"><span>07</span>Workers & performance</a
+        ><a href="#styling"><span>08</span>Styling & host actions</a
+        ><a href="#troubleshooting"
+          ><span>09</span>Troubleshooting & validation</a
+        >
+      </nav>
+      <div class="sidebar-bottom">
+        <span class="status-dot"></span>v0.1 · Local documentation
+        <p>No build or internet connection required.</p>
+        <button id="theme" type="button" aria-pressed="false">
+          Use dark theme</button
+        ><button id="print" type="button">Print / save PDF</button>
+      </div>
+    </aside>
+    <div class="content">
+      <header id="top" class="hero">
+        <div class="eyebrow">REACT + TYPESCRIPT / EMBEDDABLE LIBRARY</div>
+        <h1>Make data editable.<br /><span>Keep your app in control.</span></h1>
+        <p>
+          The practical guide to embedding visual datasets, transformations, and
+          dashboards in your application.
+        </p>
+        <div class="hero-links">
+          <a class="primary" href="#start"
+            >Embed your first editor <span>↗</span></a
+          ><a href="#components">Component reference →</a>
+        </div>
+        <div class="pills">
+          <span>Controlled React components</span
+          ><span>Local worker execution</span
+          ><span>Host-owned persistence</span>
+        </div>
+      </header>
+      <main id="main">
+        <section id="start" class="doc-section" aria-labelledby="heading-start">
+          <div class="section-top">
+            <span>01 / GUIDE</span
+            ><a href="#start" aria-label="Link to Quick start">#</a>
+          </div>
+          <h2 id="heading-start">Quick start</h2>
+          <p class="lead">
+            Add visual data preparation and dashboard authoring to an existing
+            React application.
+          </p>
+          <div class="callout">
+            <strong>Built for embedding.</strong> The host owns the document and
+            persistence. The library supplies controlled React components, a
+            TypeScript dataframe engine, and local worker execution.
+          </div>
+          <h3>Run the local workspace</h3>
+          <p>
+            Use Node.js 22.12+ and pnpm 11. The packages are available in this
+            workspace and have not been published to npm.
+          </p>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>sh</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>pnpm install
+pnpm dev</code></pre>
+          </div>
+          <p>
+            Open <code>http://127.0.0.1:5173</code> to try the integration
+            example. Choose <strong>Load example</strong> for sample charts, or
+            upload CSV/JSON data. The example does not save automatically.
+          </p>
+          <h3>Embed the editor</h3>
+          <p>
+            From a package in this workspace, add
+            <code>@data-wysiwyg/react</code> and
+            <code>@data-wysiwyg/document</code> as
+            <code>workspace:*</code> dependencies. Build the library with
+            <code>pnpm build</code> before importing its compiled exports.
+          </p>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>tsx</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>import { DashboardEditor, useDashboardState } from &quot;@data-wysiwyg/react&quot;;
+import { createDocument } from &quot;@data-wysiwyg/document&quot;;
+import &quot;@data-wysiwyg/react/styles.css&quot;;
+
+export function AnalyticsEditor() {
+  const state = useDashboardState(createDocument);
+  return &lt;DashboardEditor {...state} /&gt;;
+}</code></pre>
+          </div>
+          <p>
+            <code>useDashboardState</code> is a convenience wrapper around React
+            state. Existing application state works just as well: pass your
+            document through <code>value</code> and accept new documents through
+            <code>onChange</code>.
+          </p>
+          <h3>Package map</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>API</th>
+                  <th>Behavior</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>@data-wysiwyg/data</code></td>
+                  <td>
+                    Immutable dataframes, typed columns, expressions, CSV/JSON
+                    helpers. No React dependency.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>@data-wysiwyg/document</code></td>
+                  <td>
+                    Datasets, pipeline steps, widgets, validation,
+                    serialization, synchronous execution.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>@data-wysiwyg/worker</code></td>
+                  <td>
+                    Asynchronous imports, execution, cancellation, and paging.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>@data-wysiwyg/react</code></td>
+                  <td>
+                    Complete editor, standalone components, viewer, hooks, and
+                    default CSS.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            For a separate application, pack the four packages locally with
+            <code>pnpm --filter @data-wysiwyg/data pack</code> and the
+            corresponding commands for the other packages. Install all four
+            resulting tarballs together so their package-name dependencies
+            resolve locally. Publishing is a separate step.
+          </p>
+        </section>
+        <section id="state" class="doc-section" aria-labelledby="heading-state">
+          <div class="section-top">
+            <span>02 / GUIDE</span
+            ><a href="#state" aria-label="Link to State & documents">#</a>
+          </div>
+          <h2 id="heading-state">State & documents</h2>
+          <p class="lead">
+            One serializable document connects the dataset, pipeline, and chart
+            editors.
+          </p>
+          <div class="flow" aria-label="Data flow">
+            <span>Host document</span><b>→</b><span>React editor</span><b>→</b
+            ><span>onChange(next)</span><b>→</b><span>Host state</span>
+          </div>
+          <h3>The document shape</h3>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>ts</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>import type { Dataset, Widget } from &quot;@data-wysiwyg/document&quot;;
+
+type DashboardDocument = {
+  version: 1;
+  datasets: Dataset[];
+  widgets: Widget[];
+};</code></pre>
+          </div>
+          <p>
+            A <strong>source</strong> dataset contains a column-oriented
+            <code>TableData</code> snapshot. A <strong>derived</strong> dataset
+            references another dataset through <code>sourceId</code> and applies
+            ordered <code>steps</code>. Widgets reference their dataset by ID.
+            Source row IDs and column IDs are scoped to their tables; display
+            names are not binding keys.
+          </p>
+          <h3>Create a document in code</h3>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>ts</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>import { DataFrame } from &quot;@data-wysiwyg/data&quot;;
+import {
+  createDocument, createSource, createWidget,
+} from &quot;@data-wysiwyg/document&quot;;
+
+const frame = DataFrame.fromRecords([
+  { region: &quot;North&quot;, revenue: 10 },
+  { region: &quot;South&quot;, revenue: 25 },
+]);
+const source = createSource(&quot;Revenue&quot;, frame.toJSON());
+const chart = createWidget(&quot;bar&quot;, source.id);
+chart.title = &quot;Revenue by region&quot;;
+chart.x = frame.columns.find(c =&gt; c.name === &quot;region&quot;)!.id;
+chart.y = frame.columns.find(c =&gt; c.name === &quot;revenue&quot;)!.id;
+
+const document = createDocument();
+document.datasets = [source];
+document.widgets = [chart];</code></pre>
+          </div>
+          <h3>Save and restore</h3>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>ts</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>import {
+  serializeDocument, deserializeDocument,
+} from &quot;@data-wysiwyg/document&quot;;
+
+// Your application decides where the text goes.
+const text = serializeDocument(document);
+const restored = deserializeDocument(text);</code></pre>
+          </div>
+          <p>
+            These helpers validate the document shape and source tables,
+            preserve column types, and normalize datetimes to UTC ISO strings.
+            Validation throws on malformed input, unsupported versions,
+            duplicate dataset/widget IDs, or invalid cell conversions. Catch
+            errors before replacing the current document.
+          </p>
+          <p>
+            Broken dataset dependencies and invalid pipeline references remain
+            representable so users can repair them. Execution reports these
+            separately. A successful deserialize therefore does not guarantee
+            every pipeline or chart can run.
+          </p>
+          <h3>Undo, redo, and host replacement</h3>
+          <p>
+            <code>DashboardEditor</code> maintains up to 50 session undo
+            snapshots. Return the exact object emitted by
+            <code>onChange</code> as the next <code>value</code>. A different
+            object supplied by the host is treated as a replacement: history
+            resets and obsolete worker execution is cancelled. Mutating the
+            current document in place is unsupported.
+          </p>
+          <div class="callout">
+            <strong>Identity matters.</strong> If the host clones or
+            asynchronously normalizes every emission, use standalone components
+            and manage history explicitly. Saving a document elsewhere does not
+            require replacing the editor’s current value.
+          </div>
+          <p>
+            <code>useDocumentHistory(value, onChange)</code> exposes
+            <code>commit</code>, <code>undo</code>, <code>redo</code>,
+            <code>canUndo</code>, and <code>canRedo</code> for a composed UI.
+            Route edits through <code>commit</code> to participate in that
+            history.
+          </p>
+        </section>
+        <section
+          id="components"
+          class="doc-section"
+          aria-labelledby="heading-components"
+        >
+          <div class="section-top">
+            <span>03 / GUIDE</span
+            ><a href="#components" aria-label="Link to React components">#</a>
+          </div>
+          <h2 id="heading-components">React components</h2>
+          <p class="lead">
+            Use the full editor, or assemble the experience around your
+            application’s layout.
+          </p>
+          <h3>Shared controlled props</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Prop</th>
+                  <th>Contract</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>value</code></td>
+                  <td>
+                    Required <code>DashboardDocument</code>; treat it as
+                    immutable.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>onChange(next)</code></td>
+                  <td>Required callback receiving the next document.</td>
+                </tr>
+                <tr>
+                  <td><code>className</code></td>
+                  <td>Optional class for the component container.</td>
+                </tr>
+                <tr>
+                  <td><code>workerFactory</code></td>
+                  <td>
+                    Optional stable <code>() =&gt; Worker</code> for custom
+                    bundler/CSP integration.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>executionOptions</code></td>
+                  <td>
+                    Optional <code>{ maxRows?: number }</code> for components
+                    that execute the document. FileUpload parses independently;
+                    this is not an upload quota.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>Component reference</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>API</th>
+                  <th>Behavior</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>DashboardEditor</code></td>
+                  <td>
+                    Complete dataset sidebar, canvas, inspector, import
+                    controls, and undo/redo. Adds <code>slots.toolbar</code> and
+                    <code>slots.upload</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>DatasetEditor</code></td>
+                  <td>
+                    Requires <code>datasetId</code>. Optional
+                    <code>readOnly</code>, shared <code>client</code>, and
+                    <code>info</code>. Source cells are editable; derived tables
+                    are read-only.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>PipelineEditor</code></td>
+                  <td>
+                    Requires a derived <code>datasetId</code>. Optional
+                    <code>datasets: Record&lt;string, DatasetInfo&gt;</code>
+                    from a shared engine.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>ChartEditor</code></td>
+                  <td>
+                    Requires <code>widgetId</code>; optional shared
+                    <code>datasets</code>. Edits widget settings, not the canvas
+                    itself.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>FileUpload</code></td>
+                  <td>
+                    CSV/JSON picker with type preview. Adds a source dataset on
+                    confirmation. Optional <code>renderTrigger(open)</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>DashboardViewer</code></td>
+                  <td>
+                    Accepts <code>value</code>, <code>className</code>,
+                    <code>workerFactory</code>, and
+                    <code>executionOptions</code>. No <code>onChange</code>.
+                    Layout is read-only; filters are transient and reset on host
+                    replacement.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>ExpressionEditor</code></td>
+                  <td>
+                    Separate expression-level contract:
+                    <code>value: Expression</code>,
+                    <code>onChange(expression)</code>, and
+                    <code>columns: readonly Column[]</code>. It does not accept
+                    a DashboardDocument.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>Share execution between standalone editors</h3>
+          <p>
+            The components can execute independently. Supplying one shared
+            engine avoids running the same document several times. Wrap
+            standalone controls in <code>.dw-root</code> for the default theme.
+          </p>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>tsx</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>import {
+  DatasetEditor, PipelineEditor, ChartEditor, useEngine,
+} from &quot;@data-wysiwyg/react&quot;;
+import type { DashboardDocument } from &quot;@data-wysiwyg/document&quot;;
+import &quot;@data-wysiwyg/react/styles.css&quot;;
+
+type Props = {
+  value: DashboardDocument;
+  onChange: (next: DashboardDocument) =&gt; void;
+  datasetId: string;
+  widgetId: string;
+};
+
+export function CustomEditor(props: Props) {
+  const engine = useEngine(props.value);
+  const metadata = engine.result?.datasets ?? {};
+  return (
+    &lt;div className=&quot;dw-root&quot;&gt;
+      {engine.pending &amp;&amp; &lt;p role=&quot;status&quot;&gt;Processing…&lt;/p&gt;}
+      {engine.error &amp;&amp; &lt;p role=&quot;alert&quot;&gt;{engine.error}&lt;/p&gt;}
+      &lt;DatasetEditor {...props}
+        client={engine.client} info={metadata[props.datasetId]} /&gt;
+      &lt;PipelineEditor {...props} datasets={metadata} /&gt;
+      &lt;ChartEditor {...props} datasets={metadata} /&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+          </div>
+          <p>
+            Point <code>datasetId</code> at a derived dataset to show its
+            pipeline. <code>widgetId</code> selects the widget whose settings
+            are edited. The host can keep these selections in its own navigation
+            state.
+          </p>
+        </section>
+        <section id="data" class="doc-section" aria-labelledby="heading-data">
+          <div class="section-top">
+            <span>04 / GUIDE</span
+            ><a href="#data" aria-label="Link to Dataframe & files">#</a>
+          </div>
+          <h2 id="heading-data">Dataframe & files</h2>
+          <p class="lead">
+            Use the custom data engine without React, in the browser or Node.js.
+          </p>
+          <h3>Create and transform a frame</h3>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>ts</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>import { DataFrame, binary, col, lit } from &quot;@data-wysiwyg/data&quot;;
+
+const sales = DataFrame.fromRecords([
+  { region: &quot;North&quot;, revenue: 10 },
+  { region: &quot;North&quot;, revenue: 25 },
+  { region: &quot;South&quot;, revenue: 5 },
+]);
+const region = sales.columns.find(c =&gt; c.name === &quot;region&quot;)!.id;
+const revenue = sales.columns.find(c =&gt; c.name === &quot;revenue&quot;)!.id;
+
+const totals = sales
+  .filter(binary(&quot;&gt;&quot;, col(revenue), lit(10)))
+  .group([region], [
+    { id: &quot;total&quot;, name: &quot;Total&quot;, op: &quot;sum&quot;, column: revenue },
+  ]);
+// totals.records(): [{ region: &quot;North&quot;, Total: 25 }]
+// sales still contains all three original rows.</code></pre>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>API</th>
+                  <th>Behavior</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>new DataFrame(data)</code></td>
+                  <td>
+                    Construct and validate a <code>TableData</code> snapshot.
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <code>DataFrame.fromRecords(records, overrides?)</code>
+                  </td>
+                  <td>
+                    Infer columns from flat records. Type overrides are keyed by
+                    column <em>name</em>.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>columns · length</code></td>
+                  <td>Read column definitions and row count.</td>
+                </tr>
+                <tr>
+                  <td><code>select(columnIds)</code></td>
+                  <td>Choose and order columns by ID.</td>
+                </tr>
+                <tr>
+                  <td><code>filter(expression)</code></td>
+                  <td>Retain rows where the expression is exactly true.</td>
+                </tr>
+                <tr>
+                  <td><code>sort(columnId, descending = false)</code></td>
+                  <td>Stable sort; nulls come last in either direction.</td>
+                </tr>
+                <tr>
+                  <td><code>derive(column, expression)</code></td>
+                  <td>
+                    Add a calculated column, or replace one with the same ID;
+                    convert results to its declared type.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>edit(rowId, columnId, value)</code></td>
+                  <td>Return a new frame with one converted cell value.</td>
+                </tr>
+                <tr>
+                  <td><code>group(keys, aggregates, maxRows?)</code></td>
+                  <td>
+                    Group by column IDs. Use <code>[]</code> for a single
+                    whole-frame aggregate. Default output limit: 1,000,000.
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <code
+                      >join(other, left, right, how?, maxRows?,
+                      namespace?)</code
+                    >
+                  </td>
+                  <td>
+                    Equijoin matching column IDs. Defaults: inner join,
+                    1,000,000 rows, namespace <code>right</code>. Duplicate
+                    matches expand rows; null keys never match.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>sample(limit)</code></td>
+                  <td>
+                    Deterministic, evenly spaced selection of up to limit rows.
+                    Requires a positive integer.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>records(offset = 0, limit = length)</code></td>
+                  <td>Return row objects keyed by display name.</td>
+                </tr>
+                <tr>
+                  <td><code>page(offset = 0, limit = 100)</code></td>
+                  <td>
+                    Return a bounded column-oriented snapshot, retaining row
+                    IDs.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>toJSON()</code></td>
+                  <td>
+                    Return an independent <code>TableData</code> snapshot,
+                    including all rows.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>Column storage</h3>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>ts</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>type DataType = &quot;string&quot; | &quot;number&quot; | &quot;boolean&quot; | &quot;datetime&quot;;
+type Cell = string | number | boolean | null;
+
+interface TableData {
+  columns: { id: string; name: string; type: DataType }[];
+  values: Record&lt;string, Cell[]&gt;; // keyed by column ID
+  rowIds: string[];
+}</code></pre>
+          </div>
+          <p>
+            Each column array must match the number of row IDs. Column IDs and
+            names must be unique within a frame, and row IDs must be unique. Use
+            the returned IDs in expressions and chart bindings rather than
+            assuming positional IDs.
+          </p>
+          <h3>Import and export</h3>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>ts</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>import { importData, exportCSV, exportJSON } from &quot;@data-wysiwyg/data&quot;;
+
+const frame = importData(&quot;region,revenue\nNorth,25&quot;, &quot;csv&quot;, {
+  region: &quot;string&quot;,
+  revenue: &quot;number&quot;,
+});
+const csv = exportCSV(frame);
+const json = exportJSON(frame);</code></pre>
+          </div>
+          <p>
+            CSV supports a BOM, quoted commas/newlines, escaped double quotes,
+            and CRLF. Duplicate/empty headers and mismatched row widths are
+            errors. JSON must be an array of flat records; nested objects and
+            arrays in cells are rejected. <code>parseCSV(text)</code> exposes
+            parsed string records without type conversion.
+          </p>
+          <p>
+            <code>importData</code> is synchronous. Use
+            <code>FileUpload</code> or <code>EngineClient.import</code> for
+            large files. The upload UI previews five rows, exposes type
+            overrides, and keeps the current document unchanged until
+            <strong>Add dataset</strong>.
+          </p>
+          <div class="callout">
+            <strong>Choose the right export.</strong> CSV and row-oriented JSON
+            export values, not the full schema, stable IDs, or dashboard. Use
+            document serialization for a typed dashboard round trip.
+          </div>
+          <h3>Missing values and conversions</h3>
+          <ul>
+            <li>
+              Undefined, null, and numeric NaN normalize to null. Numbers must
+              be finite.
+            </li>
+            <li>
+              Empty strings remain strings when the column is a string; empty
+              values converted to another type become null. Clearing a cell in
+              the grid writes null.
+            </li>
+            <li>
+              Boolean conversion accepts booleans or the exact strings
+              <code>true</code> and <code>false</code>.
+            </li>
+            <li>
+              Datetime conversion accepts ISO-style values. Unzoned dates/times
+              are interpreted as UTC; impossible calendar dates are rejected.
+            </li>
+            <li>
+              Arithmetic requires numbers. Non-count aggregates ignore nulls and
+              return null when no values remain. Count without a column counts
+              rows; count with a column counts non-null values.
+            </li>
+          </ul>
+        </section>
+        <section
+          id="pipelines"
+          class="doc-section"
+          aria-labelledby="heading-pipelines"
+        >
+          <div class="section-top">
+            <span>05 / GUIDE</span
+            ><a href="#pipelines" aria-label="Link to Expressions & pipelines"
+              >#</a
+            >
+          </div>
+          <h2 id="heading-pipelines">Expressions & pipelines</h2>
+          <p class="lead">
+            Describe transformations as data, so code and visual controls
+            produce the same analysis.
+          </p>
+          <h3>Expressions</h3>
+          <p>
+            Use <code>col(id)</code>, <code>lit(value)</code>, and
+            <code>binary(op, left, right)</code>. Function calls use an explicit
+            object. No expression runs arbitrary JavaScript or TypeScript.
+          </p>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>ts</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>import { binary, col, lit, type Expression } from &quot;@data-wysiwyg/data&quot;;
+
+const positive = binary(&quot;&gt;&quot;, col(&quot;revenue-id&quot;), lit(0));
+const label: Expression = {
+  kind: &quot;call&quot;, fn: &quot;upper&quot;, args: [col(&quot;region-id&quot;)],
+};
+const missing: Expression = {
+  kind: &quot;call&quot;, fn: &quot;isNull&quot;, args: [col(&quot;revenue-id&quot;)],
+};</code></pre>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Family</th>
+                  <th>Available operations</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Arithmetic</td>
+                  <td>
+                    <code>+ - * /</code>. Numeric operands only. Division by
+                    zero or a nonfinite arithmetic result becomes null.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Comparison</td>
+                  <td>
+                    <code>== != &gt; &gt;= &lt; &lt;=</code>. Equality is
+                    strict; ordered comparisons require matching operand types.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Logic</td>
+                  <td>
+                    <code>and or</code> require booleans. Null operands
+                    propagate null, including in logical expressions.
+                  </td>
+                </tr>
+                <tr>
+                  <td>String functions</td>
+                  <td>
+                    <code>lower</code>, <code>upper</code>, <code>length</code>:
+                    one string argument. <code>contains</code>: string input and
+                    a search value converted to a string.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Other functions</td>
+                  <td>
+                    <code>not</code>: one boolean. <code>isNull</code>: one
+                    value; returns a boolean even when that value is null.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>Define a derived dataset</h3>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>ts</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>import { uid, binary, col, lit } from &quot;@data-wysiwyg/data&quot;;
+import type { Dataset } from &quot;@data-wysiwyg/document&quot;;
+
+export function preparedSales(
+  sourceId: string, regionId: string, revenueId: string,
+): Dataset {
+  return {
+    id: uid(), name: &quot;Revenue totals&quot;, kind: &quot;derived&quot;, sourceId,
+    steps: [
+      { id: uid(), kind: &quot;filter&quot;,
+        expression: binary(&quot;&gt;&quot;, col(revenueId), lit(0)) },
+      { id: uid(), kind: &quot;group&quot;, keys: [regionId],
+        aggregates: [
+          { id: &quot;total&quot;, name: &quot;Total&quot;, op: &quot;sum&quot;, column: revenueId },
+        ] },
+      { id: uid(), kind: &quot;sort&quot;, column: &quot;total&quot;, descending: true },
+    ],
+  };
+}</code></pre>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Step kind</th>
+                  <th>Fields in addition to id and kind</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>select</code></td>
+                  <td><code>columns: string[]</code></td>
+                </tr>
+                <tr>
+                  <td><code>filter</code></td>
+                  <td><code>expression: Expression</code></td>
+                </tr>
+                <tr>
+                  <td><code>sort</code></td>
+                  <td><code>column: string; descending: boolean</code></td>
+                </tr>
+                <tr>
+                  <td><code>derive</code></td>
+                  <td><code>column: Column; expression: Expression</code></td>
+                </tr>
+                <tr>
+                  <td><code>group</code></td>
+                  <td><code>keys: string[]; aggregates: Aggregate[]</code></td>
+                </tr>
+                <tr>
+                  <td><code>join</code></td>
+                  <td>
+                    <code
+                      >datasetId: string; left: string; right: string; how:
+                      "inner" | "left"</code
+                    >
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Every step has a stable <code>id</code>. Each step reads the
+            preceding step’s output. Grouping removes columns that are neither
+            keys nor aggregate outputs. Derived datasets can depend on other
+            derived datasets, but cycles are rejected during execution.
+          </p>
+          <h3>Joins and references</h3>
+          <p>
+            The join step’s <code>datasetId</code> selects the right-hand
+            dataset. Key types must match. Right-side column IDs become
+            <code>stepId:originalColumnId</code>; colliding display names
+            receive readable <code>right.</code> prefixes and suffixes. Keep the
+            step ID stable to retain downstream bindings.
+            <code>joinColumns(left, right, namespace)</code> computes the same
+            output column definitions without executing a join.
+          </p>
+          <h3>Execute and inspect errors</h3>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>ts</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>import { executeDocument } from &quot;@data-wysiwyg/document&quot;;
+import type { DashboardDocument } from &quot;@data-wysiwyg/document&quot;;
+
+export function inspect(document: DashboardDocument) {
+  const { frames, errors } = executeDocument(document, { maxRows: 100_000 });
+  for (const [datasetId, error] of Object.entries(errors)) {
+    console.error(datasetId, error);
+  }
+  return frames; // Map&lt;datasetId, DataFrame&gt;; successful datasets only
+}</code></pre>
+          </div>
+          <p>
+            This API is synchronous. The worker uses it internally. Invalid
+            steps identify their position and operation; errors in one dataset
+            do not discard independent successful datasets. Advanced callers can
+            use
+            <code>applyStep(frame, step, resolveDataset, options?)</code> for a
+            single operation.
+          </p>
+        </section>
+        <section
+          id="charts"
+          class="doc-section"
+          aria-labelledby="heading-charts"
+        >
+          <div class="section-top">
+            <span>06 / GUIDE</span
+            ><a href="#charts" aria-label="Link to Charts & filters">#</a>
+          </div>
+          <h2 id="heading-charts">Charts & filters</h2>
+          <p class="lead">
+            Bind widgets to prepared data and arrange them on a 12-column
+            canvas.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Widget</th>
+                  <th>Data requirements</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Bar, line, area</td>
+                  <td>
+                    Require <code>x</code> and a numeric <code>y</code>, or an
+                    aggregation. Use a pipeline sort to control point order.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Scatter</td>
+                  <td>Requires numeric X and Y values.</td>
+                </tr>
+                <tr>
+                  <td>KPI</td>
+                  <td>
+                    Requires an aggregation; choose Y unless using row count. No
+                    X field is needed.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Table</td>
+                  <td>
+                    Displays the first 200 rows with a total-row label. Open
+                    DatasetEditor for all rows.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Category filter</td>
+                  <td>
+                    Binds <code>filter.column</code>.
+                    <code>value: undefined</code> means all values; null
+                    explicitly selects missing values.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Range filter</td>
+                  <td>
+                    Numeric column only. Optional inclusive <code>min</code> and
+                    <code>max</code> bounds.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>Configure a chart and shared filter</h3>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>ts</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>import { createWidget } from &quot;@data-wysiwyg/document&quot;;
+
+export function revenueWidgets(datasetId: string, regionId: string, revenueId: string) {
+  const chart = createWidget(&quot;bar&quot;, datasetId);
+  Object.assign(chart, {
+    title: &quot;Revenue by region&quot;, x: regionId, y: revenueId,
+    aggregate: &quot;sum&quot;, color: &quot;#0d9488&quot;, legend: true,
+    xLabel: &quot;Region&quot;, yLabel: &quot;Revenue&quot;,
+    layout: { x: 0, y: 0, w: 8, h: 5 },
+  });
+  const filter = createWidget(&quot;category-filter&quot;, datasetId);
+  filter.title = &quot;Region&quot;;
+  filter.filter = { column: regionId, value: &quot;North&quot; };
+  filter.layout = { x: 8, y: 0, w: 4, h: 3 };
+  return [chart, filter];
+}</code></pre>
+          </div>
+          <p>
+            Add both widgets to the document. Category and range controls affect
+            non-filter widgets using the <strong>same dataset ID</strong>.
+            Multiple active controls combine with AND. Filtering happens after
+            dataset preparation and before per-chart aggregation; it does not
+            alter source data or automatically filter other derived dataset IDs.
+          </p>
+          <h3>Widget fields</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>API</th>
+                  <th>Behavior</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>id · type · title · datasetId</code></td>
+                  <td>
+                    Identity, widget kind, display title, and dataset binding.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>x · y</code></td>
+                  <td>
+                    Optional column IDs; required according to widget type.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>aggregate</code></td>
+                  <td>
+                    <code>none | count | sum | mean | min | max</code>. Count
+                    counts rows in chart aggregation.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>color · legend · xLabel · yLabel</code></td>
+                  <td>
+                    Presentation settings. Use createWidget to supply defaults.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>sample</code></td>
+                  <td>
+                    Optional positive integer up to 5,000 in a validated
+                    document. Used only when chart output exceeds the mark
+                    limit.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>layout</code></td>
+                  <td>
+                    Integer <code>x, y, w, h</code>. X and Y start at zero;
+                    width is 1–12, height at least 2, and X + width must not
+                    exceed 12.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>filter</code></td>
+                  <td>
+                    <code>{ column, value?, min?, max? }</code>; interpreted
+                    according to filter type.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            <code>createWidget</code> supplies a default 6 × 5 layout at the
+            origin and a teal color. Programmatic callers must arrange multiple
+            widgets; the editor places newly added widgets below existing
+            content. Users can drag/resize or edit the position fields with the
+            keyboard.
+          </p>
+          <h3>Rendering limits</h3>
+          <p>
+            Charts are limited to 5,000 output marks. Aggregate the data or
+            explicitly enable sampling to display larger results. Sampling is
+            deterministic and affects rendering only; its label reports the
+            original total. Category controls support up to 5,000 distinct
+            values.
+          </p>
+          <p>
+            For headless integration,
+            <code>filteredFrame(frame, datasetId, widgets)</code> applies shared
+            filters. <code>evaluateWidget(frame, widget, widgets)</code> returns
+            <code>{ rows, columns, total, sampled, error? }</code> with chart
+            limits and aggregation applied.
+          </p>
+        </section>
+        <section
+          id="workers"
+          class="doc-section"
+          aria-labelledby="heading-workers"
+        >
+          <div class="section-top">
+            <span>07 / GUIDE</span
+            ><a href="#workers" aria-label="Link to Workers & performance">#</a>
+          </div>
+          <h2 id="heading-workers">Workers & performance</h2>
+          <p class="lead">
+            Move imports and transformations off the UI thread, with explicit
+            cancellation and bounded paging.
+          </p>
+          <h3>React execution hook</h3>
+          <p>
+            <code
+              >useEngine(value, workerFactory?, options?, enabled = true)</code
+            >
+            returns <code>client</code>, <code>cancel</code>,
+            <code>result</code>, <code>pending</code>, and <code>error</code>. A
+            changed document cancels previous work. Results are undefined while
+            a new revision is pending.
+          </p>
+          <p>
+            <code>result.datasets[id]</code> contains
+            <code>{ columns, length, error? }</code>;
+            <code>result.widgets[id]</code> contains a
+            <code>WidgetResult</code>. Inspect per-dataset and per-widget errors
+            as well as the top-level worker error. The hook owns client cleanup.
+          </p>
+          <h3>Use the client directly</h3>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>ts</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>import { EngineClient } from &quot;@data-wysiwyg/worker&quot;;
+import { createDocument, createSource } from &quot;@data-wysiwyg/document&quot;;
+
+export async function analyze(csvText: string) {
+  const client = new EngineClient();
+  try {
+    const data = await client.import(csvText, &quot;csv&quot;);
+    const source = createSource(&quot;Upload&quot;, data);
+    const document = createDocument();
+    document.datasets = [source];
+    const result = await client.execute(document);
+    if (result.datasets[source.id].error) {
+      throw new Error(result.datasets[source.id].error);
+    }
+    return await client.page(source.id, 0, 100);
+  } finally {
+    client.dispose();
+  }
+}</code></pre>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>API</th>
+                  <th>Behavior</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>import(text, format, overrides?)</code></td>
+                  <td>
+                    Returns <code>Promise&lt;TableData&gt;</code>; cancels
+                    earlier work on this client.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>execute(document, options?)</code></td>
+                  <td>
+                    Returns metadata and widget results. Starts a new worker and
+                    caches successfully computed frames.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>page(datasetId, offset, limit = 100)</code></td>
+                  <td>
+                    Reads a bounded snapshot from cached frames after execution.
+                    Does not cancel other page requests.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>cancel(error?)</code></td>
+                  <td>
+                    Terminates the worker and rejects outstanding requests.
+                    Default error name: <code>AbortError</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>dispose()</code></td>
+                  <td>Cancels outstanding work and releases the worker.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout">
+            <strong>One active execution per client.</strong> Import and execute
+            terminate the preceding worker and invalidate its cached frames. Use
+            separate clients for independent workloads, and wait for execute
+            before paging.
+          </div>
+          <h3>Bundler and CSP setup</h3>
+          <p>
+            The default module worker URL is bundled by Vite in the example. For
+            other setups, supply a stable factory from your host application:
+          </p>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>ts</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>// data-worker.ts
+import &quot;@data-wysiwyg/worker/runtime&quot;;</code></pre>
+          </div>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>ts</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>// worker-factory.ts
+export const workerFactory = () =&gt; new Worker(
+  new URL(&quot;./data-worker.ts&quot;, import.meta.url),
+  { type: &quot;module&quot; },
+);</code></pre>
+          </div>
+          <p>
+            Pass <code>workerFactory</code> to the full editor, viewer,
+            FileUpload, standalone editors, or useEngine. Keep it outside render
+            or memoize it. The host must serve the worker asset and allow it
+            under its Content Security Policy. A module worker is required for
+            the React execution path; there is no automatic main-thread
+            fallback.
+          </p>
+          <h3>Size and memory</h3>
+          <p>
+            The target is 100,000-row source datasets. The default
+            intermediate/output row limit is 1,000,000, including join
+            expansion. Set
+            <code>executionOptions={{ maxRows: 100_000 }}</code> to lower it.
+            This does not limit uploaded file bytes: imports must fit in browser
+            memory, and the host decides its file-size policy.
+          </p>
+          <p>
+            The source grid virtualizes rows, and derived-table scrolling
+            requests bounded pages. Documents still contain full source data,
+            and each execution processes a document snapshot. The current
+            implementation recomputes the document on changes rather than
+            incrementally updating affected nodes.
+          </p>
+          <div class="metrics">
+            <div><strong>100k × 20</strong><span>Benchmark fixture</span></div>
+            <div><strong>71 ms</strong><span>Filter</span></div>
+            <div><strong>14 ms</strong><span>Group</span></div>
+          </div>
+          <p class="caption">
+            Measured on Apple M1 Pro, macOS arm64, Node v25.2.1. Construction:
+            484 ms. These are local engine measurements, not browser paint or
+            import-transfer timings. Run pnpm benchmark on your target hardware.
+          </p>
+        </section>
+        <section
+          id="styling"
+          class="doc-section"
+          aria-labelledby="heading-styling"
+        >
+          <div class="section-top">
+            <span>08 / GUIDE</span
+            ><a href="#styling" aria-label="Link to Styling & host actions"
+              >#</a
+            >
+          </div>
+          <h2 id="heading-styling">Styling & host actions</h2>
+          <p class="lead">
+            Adapt the editor to your application’s theme and persistence
+            controls.
+          </p>
+          <h3>Theme variables</h3>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>tsx</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>import { DashboardEditor } from &quot;@data-wysiwyg/react&quot;;
+// Import the library CSS before your application overrides.
+import &quot;@data-wysiwyg/react/styles.css&quot;;
+import &quot;./analytics-theme.css&quot;;</code></pre>
+          </div>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>css</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>/* analytics-theme.css */
+.dw-root.analytics-editor {
+  --dw-accent: #635bff;
+  --dw-bg: #f7f7fb;
+  --dw-surface: #ffffff;
+  --dw-text: #202438;
+  --dw-muted: #6c7289;
+  --dw-border: #dfe2ed;
+  --dw-radius: 12px;
+}</code></pre>
+          </div>
+          <p>
+            Set <code>className="analytics-editor"</code> on DashboardEditor.
+            Standalone components need a surrounding <code>.dw-root</code> for
+            default styles. Layout is desktop-first; give the full editor enough
+            horizontal room for its sidebar, canvas, and inspector.
+          </p>
+          <h3>Add a host-owned Save action</h3>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>tsx</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>import { useState } from &quot;react&quot;;
+import { DashboardEditor } from &quot;@data-wysiwyg/react&quot;;
+import { serializeDocument } from &quot;@data-wysiwyg/document&quot;;
+import type { ControlledProps } from &quot;@data-wysiwyg/react&quot;;
+
+type Props = ControlledProps &amp; { save: (text: string) =&gt; Promise&lt;void&gt; };
+
+export function BrandedEditor({ save, ...props }: Props) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(&quot;&quot;);
+  return (
+    &lt;&gt;
+      {error &amp;&amp; &lt;p role=&quot;alert&quot;&gt;{error}&lt;/p&gt;}
+      &lt;DashboardEditor {...props} className=&quot;analytics-editor&quot; slots={{
+        upload: open =&gt; &lt;button onClick={open}&gt;Add data file&lt;/button&gt;,
+        toolbar: ({ value }) =&gt; (
+          &lt;button disabled={saving} onClick={async () =&gt; {
+            setSaving(true); setError(&quot;&quot;);
+            try { await save(serializeDocument(value)); }
+            catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+            finally { setSaving(false); }
+          }}&gt;{saving ? &quot;Saving…&quot; : &quot;Save&quot;}&lt;/button&gt;
+        ),
+      }} /&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+          </div>
+          <p>
+            The <code>save</code> callback belongs to your app. The library
+            introduces no endpoint or storage destination.
+            <code>slots.toolbar</code> also receives <code>onChange</code>;
+            route custom document edits through that callback to include them in
+            the full editor’s history. For standalone uploads, use
+            <code>FileUpload.renderTrigger(open)</code>.
+          </p>
+        </section>
+        <section
+          id="troubleshooting"
+          class="doc-section"
+          aria-labelledby="heading-troubleshooting"
+        >
+          <div class="section-top">
+            <span>09 / GUIDE</span
+            ><a
+              href="#troubleshooting"
+              aria-label="Link to Troubleshooting & validation"
+              >#</a
+            >
+          </div>
+          <h2 id="heading-troubleshooting">Troubleshooting & validation</h2>
+          <p class="lead">
+            Diagnose integration issues without discarding a user’s work.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Symptom</th>
+                  <th>What to check</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Worker fails to load</td>
+                  <td>
+                    Check the worker asset URL, module-worker support, and host
+                    CSP. Provide a stable custom workerFactory when the bundler
+                    cannot resolve the default asset.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Undo disappears after each edit</td>
+                  <td>
+                    The host is likely cloning emitted values. Return the
+                    emitted object unchanged, or own history through standalone
+                    components.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Derived dataset shows zero rows and an error</td>
+                  <td>
+                    Inspect <code>result.datasets[id].error</code>. Fix the
+                    named step, source reference, missing column, or cycle.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Unknown column after grouping</td>
+                  <td>
+                    Group retains only key columns and aggregate outputs. Bind
+                    later steps and charts to the resulting IDs.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Chart needs a numeric field</td>
+                  <td>
+                    Override an imported column’s type, or choose a numeric
+                    column. Scatter requires numeric X and Y; KPI requires an
+                    aggregate.
+                  </td>
+                </tr>
+                <tr>
+                  <td>More than 5,000 marks</td>
+                  <td>
+                    Aggregate before charting or explicitly enable sampling.
+                    Table widgets have a separate 200-row preview.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Range filter has no matching rows</td>
+                  <td>
+                    Bounds are inclusive. Check min/max ordering, the numeric
+                    field, and other AND-combined filters.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Shared filter does not affect another chart</td>
+                  <td>
+                    Bindings are by exact dataset ID. Filtering a source does
+                    not implicitly filter widgets bound to a derived dataset.
+                  </td>
+                </tr>
+                <tr>
+                  <td>CSV/JSON export loses IDs or column types</td>
+                  <td>
+                    Use serializeDocument/deserializeDocument for a typed
+                    document round trip.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Operation cancelled</td>
+                  <td>
+                    Catch AbortError for expected cancellation. Low-level
+                    callers can issue execute again; useEngine reruns on
+                    document changes.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Library changes do not appear in the example</td>
+                  <td>
+                    The example imports built packages. Rebuild with pnpm build,
+                    or restart pnpm dev to rebuild before serving.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>Run the checks</h3>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>sh</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>pnpm typecheck
+pnpm test
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:browser
+pnpm benchmark</code></pre>
+          </div>
+          <p>
+            Browser tests run against the built example with Vite preview, so
+            run <code>pnpm build</code> first. Coverage includes
+            upload/type-error recovery, source edits, joins, grouping, chart
+            configuration, shared filters, document round trips, external
+            replacement, 100,000-row scrolling, and filter focus during worker
+            updates.
+          </p>
+          <h3>Current boundaries</h3>
+          <p>
+            V1 is local, in-memory, and file-based. Connectors, remote
+            execution, backend persistence, accounts, collaboration, Excel
+            import, pivots, windows, chart-to-chart selection filtering, and a
+            TypeScript sandbox are deferred. The dataframe API is a focused
+            TypeScript API, not Pandas method-for-method compatibility.
+          </p>
+          <h3>Source of truth</h3>
+          <p>
+            These guides describe the current exported interfaces. For
+            implementation details, start with the public entrypoints:
+          </p>
+          <ul>
+            <li><a href="../packages/data/src/index.ts">Data API</a></li>
+            <li>
+              <a href="../packages/document/src/index.ts">Document API</a>
+            </li>
+            <li><a href="../packages/worker/src/index.ts">Worker client</a></li>
+            <li><a href="../packages/react/src/index.ts">React exports</a></li>
+            <li><a href="../README.md">Repository README</a></li>
+          </ul>
+        </section>
+        <p id="no-results" hidden>
+          No matching guides. Try “worker”, “upload”, “filter”, or a component
+          name.
+        </p>
+      </main>
+      <footer>
+        Data WYSIWYG <span>Local developer documentation · v0.1</span
+        ><a href="#top">Back to top ↑</a>
+      </footer>
+    </div>
+  </body>
+</html>
