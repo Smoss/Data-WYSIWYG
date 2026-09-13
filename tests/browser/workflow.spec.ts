@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 test.beforeEach(async ({ page }) => { page.on("dialog", dialog => dialog.accept()); });
-test("GDP opens by default, filters years, and stays editable in preview", async ({ page }) => {
+test("GDP opens by default, filters years, and stays editable in preview", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.getByRole("img", { name: "area chart: U.S. GDP over time · nominal, 97 marks" })).toBeVisible();
   await page.getByLabel("Explore a period · year range minimum", { exact: true }).fill("2000");
@@ -11,7 +11,7 @@ test("GDP opens by default, filters years, and stays editable in preview", async
   await expect(page.getByRole("img", { name: "area chart: GDP since 2000, 26 marks" })).toBeVisible();
   await page.getByRole("button", { name: "Load U.S. GDP", exact: true }).click();
   await expect(page.getByRole("img", { name: "area chart: U.S. GDP over time · nominal, 97 marks" })).toBeVisible();
-  await page.screenshot({ path: "/private/tmp/us-gdp-editor.png", fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath("us-gdp-editor.png"), fullPage: true });
 });
 test("upload, edit, join, group, chart, filter and document round trip", async ({
   page,
@@ -110,14 +110,14 @@ test("upload, edit, join, group, chart, filter and document round trip", async (
 });
 test("sample integration renders and external replacement resets history", async ({
   page,
-}) => {
+}, testInfo) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Load example", exact: true }).click();
   await expect(
     page.getByRole("img", { name: /Revenue by month/ }),
   ).toBeVisible();
   await page.screenshot({
-    path: "/tmp/data-wysiwyg-editor.png",
+    path: testInfo.outputPath("data-wysiwyg-editor.png"),
     fullPage: true,
   });
   await page
@@ -187,7 +187,7 @@ test("range controls preserve focus while worker results update", async ({
   ).toBeVisible();
 });
 
-test("database queries feed local charts and reopen without a connector", async ({ page }) => {
+test("database queries feed local charts and reopen without a connector", async ({ page }, testInfo) => {
   await page.goto("/");
   await page.getByRole("button", { name: "New document", exact: true }).click();
   await page.getByRole("button", { name: "Database query", exact: true }).click();
@@ -200,7 +200,7 @@ test("database queries feed local charts and reopen without a connector", async 
   await expect(page.getByLabel("Dataset editor").getByRole("textbox")).toHaveCount(0);
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeEnabled();
-  await page.screenshot({ path: "/private/tmp/data-wysiwyg-query.png", fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath("data-wysiwyg-query.png"), fullPage: true });
   await page.getByRole("button", { name: "＋ Derived dataset", exact: true }).click();
   await page.getByRole("button", { name: "bar", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("Query revenue");
