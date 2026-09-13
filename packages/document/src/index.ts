@@ -33,8 +33,17 @@ import {
   type WidgetType,
 } from "./definitions.js";
 export * from "./definitions.js";
+export interface DatasetQuery {
+  connectionId: string;
+  sql: string;
+  lastRun?: {
+    connectionId: string;
+    sql: string;
+    completedAt: string;
+  };
+}
 export type Dataset = { id: string; name: string } & (
-  | { kind: "source"; data: TableData }
+  | { kind: "source"; data: TableData; query?: DatasetQuery }
   | { kind: "derived"; sourceId: string; steps: Step[] }
 );
 export interface Widget {
@@ -161,6 +170,19 @@ const dataset = z.discriminatedUnion("kind", [
     name: z.string(),
     kind: z.literal("source"),
     data: table,
+    query: z
+      .object({
+        connectionId: z.string(),
+        sql: z.string(),
+        lastRun: z
+          .object({
+            connectionId: z.string().min(1),
+            sql: z.string().min(1),
+            completedAt: z.string().datetime(),
+          })
+          .optional(),
+      })
+      .optional(),
   }),
   z.object({
     id: z.string().min(1),
@@ -482,6 +504,7 @@ export function editSourceCell(
   const ds = doc.datasets.find((d) => d.id === datasetId);
   if (!ds || ds.kind !== "source")
     throw new Error("Only source datasets can be edited");
+  if (ds.query) throw new Error("Query results are read only");
   const column = ds.data.columns.find((c) => c.id === columnId),
     index = ds.data.rowIds.indexOf(rowId);
   if (!column) throw new Error(`Unknown column: ${columnId}`);

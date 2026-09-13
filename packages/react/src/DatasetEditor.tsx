@@ -35,6 +35,7 @@ export function DatasetEditor({
   client = client ?? ownEngine.client;
   info = info ?? ownEngine.result?.datasets[datasetId];
   const ds = value.datasets.find((d) => d.id === datasetId);
+  readOnly = readOnly || (ds?.kind === "source" && !!ds.query);
   const scrollElement = useRef<HTMLDivElement>(null);
   const [scroll, setScroll] = useState(0);
   const [page, setPage] = useState<{ offset: number; data: TableData }>();
@@ -105,9 +106,11 @@ export function DatasetEditor({
           <h3>{ds.name}</h3>
           <small>
             {length.toLocaleString()} rows · {columns.length} columns ·{" "}
-            {ds.kind === "source" && !readOnly
-              ? "Editable source"
-              : "Derived · read only"}
+            {ds.kind === "source" && ds.query
+              ? "Query result · read only"
+              : ds.kind === "source" && !readOnly
+                ? "Editable source"
+                : "Derived · read only"}
           </small>
         </div>
       </header>

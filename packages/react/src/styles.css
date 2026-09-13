@@ -564,3 +564,61 @@
     transition: none !important;
   }
 }
+
+.dw-root .dw-query {
+  padding: 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--dw-border);
+  border-radius: var(--dw-radius);
+  background: var(--dw-surface);
+}
+.dw-root .dw-query label {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.dw-root .dw-query-workspace {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(280px, 2fr);
+  gap: 20px;
+}
+.dw-root .dw-schema {
+  max-height: 360px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.dw-root .dw-schema summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
+.dw-root .dw-schema ul {
+  padding-left: 20px;
+  font-size: 12px;
+}
+.dw-root .dw-schema li {
+  margin-bottom: 8px;
+}
+.dw-root .dw-sql {
+  min-width: 0;
+}
+.dw-root .dw-sql textarea {
+  display: block;
+  border: 1px solid var(--dw-border);
+  border-radius: 5px;
+  background: var(--dw-surface);
+  color: inherit;
+  padding: 10px;
+  margin-bottom: 12px;
+  min-height: 190px;
+  resize: vertical;
+  font-family: monospace;
+  width: 100%;
+}
+.dw-root .dw-sql p {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 800px) {
+  .dw-root .dw-query-workspace {
+    grid-template-columns: 1fr;
+  }
+}

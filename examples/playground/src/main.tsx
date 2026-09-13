@@ -16,6 +16,7 @@ import {
 } from "@data-wysiwyg/document";
 import "@data-wysiwyg/react/styles.css";
 import "./style.css";
+import { demoConnections } from "./connector";
 import { gdpDocument } from "./gdp";
 function sample(): DashboardDocument {
   const source = createSource(
@@ -70,6 +71,7 @@ function download(text: string, name: string, type = "application/json") {
 }
 function App() {
   const state = useDashboardState(gdpDocument);
+  const [connectionsEnabled, setConnectionsEnabled] = useState(true);
   const [view, setView] = useState(false),
     [error, setError] = useState("");
   return (
@@ -87,6 +89,7 @@ function App() {
           </p>
         </div>
         <div className="example-actions">
+          <label><input type="checkbox" checked={connectionsEnabled} onChange={(e) => setConnectionsEnabled(e.target.checked)} />Enable demo connector</label>
           <button onClick={() => { state.onChange(gdpDocument()); setView(false); }}>Load U.S. GDP</button>
           <button onClick={() => state.onChange(sample())}>Load example</button>
           <button
@@ -136,6 +139,7 @@ function App() {
       ) : (
         <DashboardEditor
           {...state}
+          connections={connectionsEnabled ? demoConnections : []}
           slots={{
             toolbar: ({ value }) => (
               <button

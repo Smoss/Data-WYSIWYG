@@ -111,6 +111,64 @@ Each editor can execute independently when no shared engine information is suppl
 
 `DashboardViewer` provides a read-only layout and transient interactive filters; it never emits or persists changes. Replacing its input document clears those transient filters.
 
+## Database connectors and SQL datasets
+
+Register host-owned connectors in code. Select **Database query**, browse the schema, write SQL, and click **Run**. The playground's **Demo connector (fixture)** accepts only `SELECT * FROM demo.sales` (case-insensitive, with an optional trailing semicolon). It is a deterministic example, not a SQL engine. Disable **Enable demo connector** to try saved documents without a connection.
+
+```tsx
+import type { Connector, DatabaseSchema, TableData } from "@data-wysiwyg/data";
+import { DashboardEditor, type Connection } from "@data-wysiwyg/react";
+
+// Your host supplies these functions, usually through its authenticated backend.
+declare function executeSQL(sql: string): Promise<TableData>;
+declare function discoverDatabase(): Promise<DatabaseSchema>;
+
+const connector: Connector = {
+  query: executeSQL,
+  discoverSchema: discoverDatabase,
+};
+const connections: readonly Connection[] = [
+  { id: "analytics", name: "Analytics database", connector },
+];
+
+// Inside your existing controlled editor host:
+// <DashboardEditor {...state} connections={connections} />
+```
+
+`Connector` has exactly two methods: `query(sql: string): Promise<TableData>` and `discoverSchema(): Promise<DatabaseSchema>`. SQL is forwarded unchanged. Keep connection IDs and connector instances stable; IDs must be nonempty and unique. Connections and credentials are never serialized or sent to the dataframe worker. The host owns database credentials, authorization (including read-only database access), transport, timeouts, and resource limits.
+
+```ts
+const schema: DatabaseSchema = {
+  tables: [{
+    name: "orders",
+    schema: "public",       // optional
+    catalog: "analytics",  // optional
+    kind: "table",         // "table" | "view"
+    description: "Customer orders", // optional
+    columns: [{
+      id: "public.orders.total",
+      name: "total",
+      type: "number",      // existing DataType
+      nullable: false,
+      nativeType: "numeric", // optional display metadata
+      description: "Order total", // optional
+    }],
+  }],
+};
+```
+
+`DatabaseSchema`, `DatabaseTable`, and `DatabaseColumn` are exported from the data package. `DatabaseColumn` extends the existing `Column`; connectors map database values to our supported `string`, `number`, `boolean`, or `datetime` types, retaining the original spelling in optional `nativeType`. Keep discovery IDs stable. Query output column IDs must consistently identify the same logical field across runs, even when column order changes. Do not reuse positional IDs for different fields. Output names must be unique (use SQL aliases); row IDs must be unique within each result. Column IDs in query output need not match discovery IDs, because queries can alias or calculate fields.
+
+The schema browser groups by catalog/schema, searches table and column names, and displays types, nullability, and descriptions. Discovery is cached per connection ID and connector instance for the editor session; **Refresh schema** reloads it. Discovery failures do not prevent manually entered SQL from running. Browsing does not query rows or generate SQL.
+
+A query dataset is an ordinary source dataset with optional `query: DatasetQuery` metadata (exported from the document package). Metadata stores draft `connectionId` and `sql`, plus optional `lastRun: { connectionId, sql, completedAt }`. SQL drafts commit on blur or Run; successful runs atomically update the snapshot and last-run metadata. Exported version-1 documents include both, so they reopen without a connector. Old documents load in the updated library; older library releases do not preserve query metadata. No automatic execution occurs on load, undo, redo, discovery, or dashboard interaction.
+
+Query results are read-only in both the dataset grid and `editSourceCell`. Create a derived dataset to transform them locally. Refresh preserves the dataset ID and compatible column bindings, and reports removed or type-changed output columns for repair. A failed run keeps the previous result. Empty successful results keep their columns and differ from an unrun draft. Missing connections disable execution while leaving snapshots usable. `DashboardViewer` needs no connectors.
+
+Return the **complete** query result or reject; never silently truncate it. The editor validates data and rejects results above `executionOptions.maxRows` (default 1,000,000) before replacing the snapshot. The limit in effect when the response arrives applies, including changes made while a query is running. This check occurs after transfer, so the host must enforce server resource limits. There is no streaming or database cancellation method. One query per dataset can be in flight in an editor session; obsolete responses are discarded after changes or navigation. All chart/filter/transform interactions operate on the loaded data.
+
+For composition, `QueryDatasetEditor` accepts `value`, `onChange`, `datasetId`, `connections`, `executionOptions`, and `className` (plus the shared controlled props). It renders the connection/schema/SQL controls; compose `DatasetEditor` below it to show results. Like the full editor, a standalone query editor treats a document not emitted through its callback as a replacement and discards obsolete execution. Use `.dw-root` for styling.
+
 ## Dataframe API
 
 ```ts
@@ -181,4 +239,4 @@ Unit tests cover dataframe results, immutability, conversion failures, document 
 
 A 100,000-row × 20-column fixture on Apple M1 Pro, macOS arm64, Node v25.2.1 measured 474 ms construction, 69 ms filtering, and 14 ms grouping in the initial benchmark. Run `pnpm benchmark` for current results; timings vary by hardware and workload and do not measure remote I/O or browser paint time.
 
-Deferred: connectors, backend execution, persistence, accounts, TypeScript sandboxing, Excel, pivots, window functions, collaboration, chart cross-filtering, and Pandas method-for-method compatibility.
+Deferred: built-in database adapters, backend visual execution, persistence, accounts, TypeScript sandboxing, Excel, pivots, window functions, collaboration, chart cross-filtering, and Pandas method-for-method compatibility.

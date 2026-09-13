@@ -36,6 +36,7 @@
         ><a href="#troubleshooting"
           ><span>09</span>Troubleshooting & validation</a
         >
+        <a href="#connectors"><span>10</span>Database connectors</a>
       </nav>
       <div class="sidebar-bottom">
         <span class="status-dot"></span>v0.1 · Local documentation
@@ -1419,11 +1420,12 @@ pnpm benchmark</code></pre>
           </p>
           <h3>Current boundaries</h3>
           <p>
-            V1 is local, in-memory, and file-based. Connectors, remote
-            execution, backend persistence, accounts, collaboration, Excel
-            import, pivots, windows, chart-to-chart selection filtering, and a
-            TypeScript sandbox are deferred. The dataframe API is a focused
-            TypeScript API, not Pandas method-for-method compatibility.
+            V1 uses local, in-memory datasets from files or host-provided SQL
+            connectors. Built-in database adapters, remote visual execution,
+            backend persistence, accounts, collaboration, Excel import, pivots,
+            windows, chart-to-chart selection filtering, and a TypeScript
+            sandbox are deferred. The dataframe API is a focused TypeScript API,
+            not Pandas method-for-method compatibility.
           </p>
           <h3>Source of truth</h3>
           <p>
@@ -1439,6 +1441,129 @@ pnpm benchmark</code></pre>
             <li><a href="../packages/react/src/index.ts">React exports</a></li>
             <li><a href="../README.md">Repository README</a></li>
           </ul>
+        </section>
+        <section
+          id="connectors"
+          class="doc-section"
+          aria-labelledby="heading-connectors"
+        >
+          <div class="section-top">
+            <span>10 / GUIDE</span
+            ><a href="#connectors" aria-label="Link to Database connectors"
+              >#</a
+            >
+          </div>
+          <h2 id="heading-connectors">Database connectors</h2>
+          <p>
+            Register host-owned connections with DashboardEditor. Choose
+            Database query, browse tables and columns, write SQL, and Run. All
+            subsequent transformations, charts, and filters execute locally.
+          </p>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>tsx</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>import type { Connector, DatabaseSchema, TableData } from &quot;@data-wysiwyg/data&quot;;
+import { DashboardEditor, type Connection } from &quot;@data-wysiwyg/react&quot;;
+
+declare function executeSQL(sql: string): Promise&lt;TableData&gt;;
+declare function discoverDatabase(): Promise&lt;DatabaseSchema&gt;;
+
+const connector: Connector = {
+  query: executeSQL,
+  discoverSchema: discoverDatabase,
+};
+const connections: readonly Connection[] = [
+  { id: &quot;analytics&quot;, name: &quot;Analytics database&quot;, connector },
+];
+// &lt;DashboardEditor {...state} connections={connections} /&gt;</code></pre>
+          </div>
+          <p>
+            The connector has exactly two methods:
+            <code>query(sql: string): Promise&lt;TableData&gt;</code> and
+            <code>discoverSchema(): Promise&lt;DatabaseSchema&gt;</code>. Keep
+            IDs unique and stable, and connector instances stable. The host owns
+            credentials, authorization, transport, timeouts, and server resource
+            limits. SQL is forwarded unchanged; connectors never enter documents
+            or worker messages.
+          </p>
+          <div class="code-block">
+            <div class="code-toolbar">
+              <span>ts</span><button class="copy" type="button">Copy</button>
+            </div>
+            <pre><code>const schema: DatabaseSchema = {
+  tables: [{
+    name: &quot;orders&quot;, schema: &quot;public&quot;, catalog: &quot;analytics&quot;,
+    kind: &quot;table&quot;, description: &quot;Customer orders&quot;,
+    columns: [{
+      id: &quot;public.orders.total&quot;, name: &quot;total&quot;, type: &quot;number&quot;,
+      nullable: false, nativeType: &quot;numeric&quot;, description: &quot;Order total&quot;,
+    }],
+  }],
+};</code></pre>
+          </div>
+          <p>
+            <code>DatabaseColumn</code> extends <code>Column</code> with
+            required <code>nullable</code> and optional
+            <code>nativeType</code> and <code>description</code>. Table catalog,
+            schema, and description are optional; kind is table or view. These
+            types are exported by the data package. Connectors map values to
+            existing local data types. Query output names must be unique; use
+            aliases. Keep output column IDs stable for the same logical field,
+            even after reordering; never reuse positional IDs for different
+            fields. Row IDs are unique within a result.
+          </p>
+          <p>
+            Browse and search table/column names. Expand tables for types,
+            native types, nullability, and descriptions. Discovery is cached per
+            connection ID and instance for the editor session. Refresh schema
+            retries or reloads it. Discovery errors do not block running SQL.
+            Browsing does not load rows or generate SQL.
+          </p>
+          <p>
+            Source datasets may carry <code>query: DatasetQuery</code> (document
+            package): draft connectionId and sql, plus optional lastRun
+            containing connectionId, sql, and completedAt. Drafts commit on blur
+            or Run. Successful runs atomically replace data and record the
+            executed SQL. Version-1 documents save both drafts and snapshots and
+            work without connectors. Older library versions do not understand
+            query metadata; existing documents load in the updated library.
+          </p>
+          <p>
+            Query results are read-only, including through editSourceCell.
+            Create derived datasets for local preparation. Refresh preserves
+            compatible column bindings and reports removed or type-changed
+            columns. Failed queries retain saved results. Empty successful
+            results keep their columns. Missing connections disable Run/Refresh
+            but saved data remains available. Loading, undo/redo, chart edits,
+            and filters never execute SQL. DashboardViewer takes no connectors.
+          </p>
+          <p>
+            Return a complete result or reject; never truncate silently. The
+            editor validates results and rejects those above
+            executionOptions.maxRows (default 1,000,000), using the current limit
+            when the response arrives even if it changed during execution. This is a
+            post-transfer row check, not a server memory or transfer limit.
+            Hosts enforce database permissions, timeouts, and resource limits.
+            No cancellation or streaming method is included. Obsolete responses
+            are discarded; only one query per dataset runs at a time within the
+            editor session.
+          </p>
+          <p>
+            <code>QueryDatasetEditor</code> is exported for composition with
+            controlled value/onChange, datasetId, connections, executionOptions,
+            and className. Place DatasetEditor below it for the grid and wrap in
+            .dw-root. A standalone editor treats externally supplied documents
+            as replacements, matching the full editor's controlled-state
+            convention.
+          </p>
+          <p>
+            The playground's deterministic Demo connector supports only
+            <code>SELECT * FROM demo.sales</code>, with optional trailing
+            semicolon and case-insensitive matching. Disable Enable demo
+            connector to verify offline reopening. It is a fixture, not a SQL
+            engine.
+          </p>
         </section>
         <p id="no-results" hidden>
           No matching guides. Try “worker”, “upload”, “filter”, or a component

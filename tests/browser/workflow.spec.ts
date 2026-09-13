@@ -185,3 +185,40 @@ test("range controls preserve focus while worker results update", async ({
     page.getByRole("img", { name: /Revenue by month, 4 marks/ }),
   ).toBeVisible();
 });
+
+test("database queries feed local charts and reopen without a connector", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New document", exact: true }).click();
+  await page.getByRole("button", { name: "Database query", exact: true }).click();
+  await expect(page.getByLabel("Database schema")).toContainText("sales");
+  await page.getByLabel("Database schema").locator("summary").filter({ hasText: "sales" }).click();
+  await expect(page.getByLabel("Database schema")).toContainText("integer");
+  await page.getByLabel("SQL", { exact: true }).fill("SELECT * FROM demo.sales");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.getByLabel("Dataset editor")).toContainText("3 rows");
+  await expect(page.getByLabel("Dataset editor").getByRole("textbox")).toHaveCount(0);
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeEnabled();
+  await page.screenshot({ path: "/private/tmp/data-wysiwyg-query.png", fullPage: true });
+  await page.getByRole("button", { name: "＋ Derived dataset", exact: true }).click();
+  await page.getByRole("button", { name: "bar", exact: true }).click();
+  await page.getByLabel("Title", { exact: true }).fill("Query revenue");
+  await expect(page.getByRole("img", { name: /bar chart: Query revenue/ })).toBeVisible();
+  await page.getByRole("button", { name: "category filter", exact: true }).click();
+  await page.getByLabel("Filter column", { exact: true }).selectOption({ label: "region" });
+  await page.getByLabel("Filter value", { exact: true }).selectOption({ label: "North" });
+  await expect(page.getByRole("img", { name: /bar chart: Query revenue, 2 marks/ })).toBeVisible();
+  const downloadEvent = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export document", exact: true }).click();
+  const path = await (await downloadEvent).path();
+  await page.getByRole("button", { name: "New document", exact: true }).click();
+  await page.getByLabel("Enable demo connector", { exact: true }).uncheck();
+  await page.getByLabel("Open document", { exact: true }).setInputFiles(path!);
+  await expect(page.getByRole("img", { name: /bar chart: Query revenue, 2 marks/ })).toBeVisible();
+  await page.getByRole("button", { name: /SQL Database query 3 rows/ }).click();
+  await expect(page.getByLabel("SQL", { exact: true })).toHaveValue("SELECT * FROM demo.sales");
+  await expect(page.getByText(/Connection unavailable/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(page.getByRole("img", { name: /bar chart: Query revenue, 2 marks/ })).toBeVisible();
+});

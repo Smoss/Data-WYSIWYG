@@ -8,7 +8,14 @@ import {
   type ExecutionResult,
   type WorkerFactory,
 } from "@data-wysiwyg/worker";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 export interface ControlledProps {
   workerFactory?: WorkerFactory;
   executionOptions?: ExecutionOptions;
@@ -28,15 +35,20 @@ export function useDocumentHistory(
   value: DashboardDocument,
   onChange: (doc: DashboardDocument) => void,
 ) {
+  const session = useRef(0);
   const history = useRef<{
     past: DashboardDocument[];
     future: DashboardDocument[];
     expected: DashboardDocument;
   }>({ past: [], future: [], expected: value });
   const [, refresh] = useState(0);
-  if (history.current.expected !== value) {
-    history.current = { past: [], future: [], expected: value };
-  }
+  useLayoutEffect(() => {
+    if (history.current.expected !== value) {
+      session.current++;
+      history.current = { past: [], future: [], expected: value };
+      refresh((n) => n + 1);
+    }
+  }, [value]);
   const commit = (next: DashboardDocument) => {
     if (next === value) return;
     const h = history.current;
@@ -67,6 +79,7 @@ export function useDocumentHistory(
     }
   };
   return {
+    session: session.current,
     commit,
     undo,
     redo,

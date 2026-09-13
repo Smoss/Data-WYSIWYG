@@ -13,3 +13,9 @@ export { useDashboardState, useDocumentHistory, useEngine } from "./state.js";
 export type { ControlledProps } from "./state.js";
 export { FileUpload } from "./Upload.js";
 export type { UploadProps } from "./Upload.js";
+
+export { QueryDatasetEditor } from "./QueryDatasetEditor.js";
+export type {
+  QueryDatasetEditorProps,
+  Connection,
+} from "./QueryDatasetEditor.js";
