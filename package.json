@@ -7,7 +7,9 @@
     "build": "pnpm -r build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "benchmark": "node --import tsx scripts/benchmark.ts"
+    "test:browser": "playwright test",
+    "benchmark": "node --import tsx scripts/benchmark.ts",
+    "dev": "pnpm --filter @data-wysiwyg/react... build && pnpm --filter @data-wysiwyg/playground dev"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0",
