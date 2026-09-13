@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import type { DashboardRecords } from "@data-wysiwyg/document";
 
 test("saves six collections, reopens snapshots offline, and preserves edited SQL", async ({
   page,
@@ -28,10 +29,10 @@ test("saves six collections, reopens snapshots offline, and preserves edited SQL
   expect(response.status()).toBe(204);
   const url = response.url();
   await expect(panel.getByRole("status")).toHaveText("Saved");
-  const stored = await (await page.request.get(url)).json();
+  const stored: DashboardRecords = await (await page.request.get(url)).json();
   expect(stored.connectorUsages[0].sql).toBe("SELECT draft FROM demo.sales");
   expect(
-    stored.snapshots.find((s: any) => s.connectorUsageId)?.lastRun.sql,
+    stored.snapshots.find((s) => s.connectorUsageId)?.lastRun?.sql,
   ).toBe("SELECT * FROM demo.sales");
   expect(stored.charts.length).toBeGreaterThan(0);
   expect(stored.items.length).toBeGreaterThan(stored.charts.length);

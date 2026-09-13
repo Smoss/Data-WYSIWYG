@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
+import type { Request, Response } from "../packages/worker/src/protocol";
 import {
   cleanup,
   fireEvent,
@@ -19,9 +21,16 @@ import { DatasetEditor } from "../packages/react/src/DatasetEditor";
 import { PipelineEditor } from "../packages/react/src/PipelineEditor";
 import { FileUpload } from "../packages/react/src/Upload";
 import { DashboardCanvas, WidgetView } from "../packages/react/src/Canvas";
-const grid = vi.hoisted(() => ({ props: {} as any }));
+type GridProps = {
+  children: ReactNode;
+  onDragStop: (
+    layout: { i: string; x: number; y: number; w: number; h: number }[],
+  ) => void;
+  onResizeStop: GridProps["onDragStop"];
+};
+const grid = vi.hoisted(() => ({ props: {} as GridProps }));
 vi.mock("../packages/react/node_modules/react-grid-layout", () => ({
-  default: (props: any) => {
+  default: (props: GridProps) => {
     grid.props = props;
     return <div>{props.children}</div>;
   },
@@ -170,11 +179,11 @@ it.each(["select", "filter", "sort", "derive", "group", "join"] as const)(
   },
 );
 it("ignores a preview response after upload cancellation", async () => {
-  const messages: any[] = [];
+  const messages: Request[] = [];
   const worker = {
-    postMessage: vi.fn((m) => messages.push(m)),
+    postMessage: vi.fn((m: Request) => messages.push(m)),
     terminate: vi.fn(),
-    onmessage: undefined as any,
+    onmessage: undefined as ((event: { data: Response }) => void) | undefined,
   };
   const value = fixture();
   const change = vi.fn();
@@ -192,7 +201,7 @@ it("ignores a preview response after upload cancellation", async () => {
   await waitFor(() => expect(messages).toHaveLength(1));
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   act(() =>
-    worker.onmessage({
+    worker.onmessage!({
       data: {
         id: messages[0].id,
         ok: true,

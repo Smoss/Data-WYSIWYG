@@ -303,6 +303,7 @@ export function executeDocument(
           } catch (e) {
             throw new Error(
               `Step ${i + 1} (${ds.steps[i].kind}): ${(e as Error).message}`,
+              { cause: e },
             );
           }
         }
