@@ -1,19 +1,13 @@
-import {
-  createContext,
-  useContext,
-  useId,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import {
-  DataFrame,
-  type Connector,
-  type DatabaseSchema,
-} from "@data-wysiwyg/data";
-import type { DashboardDocument, DatasetQuery } from "@data-wysiwyg/document";
+import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
+import type { Connector } from "@data-wysiwyg/data";
 import type { ControlledProps } from "./state.js";
+import {
+  createQuerySession,
+  QuerySessionContext,
+  useDatabaseSchema,
+  useQueryExecution,
+} from "./queryState.js";
+export { createQuerySession, QuerySessionContext } from "./queryState.js";
 
 export interface Connection {
   id: string;
@@ -24,27 +18,6 @@ export interface QueryDatasetEditorProps extends ControlledProps {
   datasetId: string;
   connections: readonly Connection[];
 }
-type SchemaEntry = { connector: Connector; promise: Promise<DatabaseSchema> };
-export function createQuerySession() {
-  const listeners = new Set<() => void>();
-  return {
-    schemas: new Map<string, SchemaEntry>(),
-    generation: 0,
-    active: new Set<string>(),
-    subscribe: (listener: () => void) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    notify: () => {
-      for (const listener of listeners) listener();
-    },
-  };
-}
-export const QuerySessionContext = createContext<ReturnType<
-  typeof createQuerySession
-> | null>(null);
 export function connectionError(
   connections: readonly Connection[],
 ): string | undefined {
@@ -65,17 +38,17 @@ function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
   }
   return groups;
 }
-const message = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
-
 export function QueryDatasetEditor(props: QueryDatasetEditorProps) {
   const [localSession] = useState(createQuerySession);
   const sharedSession = useContext(QuerySessionContext);
   const expected = useRef(props.value);
-  if (expected.current !== props.value) {
-    localSession.generation++;
-    expected.current = props.value;
-  }
+  useLayoutEffect(() => {
+    if (expected.current !== props.value) {
+      expected.current = props.value;
+      localSession.generation++;
+      localSession.notify();
+    }
+  }, [props.value, localSession]);
   return (
     <QuerySessionContext.Provider value={sharedSession ?? localSession}>
       <QueryEditor
@@ -108,169 +81,29 @@ function QueryEditor({
     ? undefined
     : connections.find((c) => c.id === query?.connectionId);
   const draft = query?.sql ?? "";
-  const [schema, setSchema] = useState<DatabaseSchema>();
-  const [schemaError, setSchemaError] = useState("");
-  const [schemaPending, setSchemaPending] = useState(false);
-  const [schemaRevision, setSchemaRevision] = useState(0);
   const [search, setSearch] = useState("");
-  const pending = useSyncExternalStore(
-    session.subscribe,
-    () => session.active.has(datasetId),
-    () => false,
-  );
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const request = useRef(0);
-  const mounted = useRef(true);
-  const latest = useRef({
+  const discovery = useDatabaseSchema(session, connection);
+  const execution = useQueryExecution(session, {
     value,
     onChange,
+    datasetId,
     source,
     connection,
-    generation: session.generation,
+    executionOptions,
   });
-  const previous = latest.current;
-  if (
-    previous.source?.query !== query ||
-    previous.source?.data !== source?.data ||
-    previous.connection?.connector !== connection?.connector ||
-    previous.generation !== session.generation
-  ) {
-    request.current++;
-    if (error) setError("");
-    if (notice) setNotice("");
-  }
-  latest.current = {
-    value,
-    onChange,
-    source,
-    connection,
-    generation: session.generation,
-  };
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      request.current++;
-    };
-  }, []);
-  useEffect(() => {
-    let active = true;
-    setSchema(undefined);
-    setSchemaError("");
-    setSchemaPending(!!connection);
-    if (!connection) return;
-    const { id, connector } = connection;
-    let entry = session.schemas.get(id);
-    if (!entry || entry.connector !== connector) {
-      entry = {
-        connector,
-        promise: Promise.resolve().then(() => connector.discoverSchema()),
-      };
-      session.schemas.set(id, entry);
-    }
-    entry.promise.then(
-      (result) => {
-        if (active) {
-          setSchema(result);
-          setSchemaPending(false);
-        }
-      },
-      (err) => {
-        if (session.schemas.get(id) === entry) session.schemas.delete(id);
-        if (active) {
-          setSchemaError(message(err));
-          setSchemaPending(false);
-        }
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [connection?.id, connection?.connector, schemaRevision, session]);
 
-  function emit(next: DashboardDocument) {
-    latest.current = {
-      ...latest.current,
-      value: next,
-      source: next.datasets.find(
-        (d) => d.id === datasetId && d.kind === "source",
-      ) as typeof source,
-    };
-    latest.current.onChange(next);
-  }
-  function updateQuery(nextQuery: DatasetQuery) {
-    const current = latest.current;
-    if (!current.source) return;
-    request.current++;
-    setError("");
-    setNotice("");
-    emit({
-      ...current.value,
-      datasets: current.value.datasets.map((d) =>
-        d.id === datasetId ? { ...current.source!, query: nextQuery } : d,
-      ),
-    });
-  }
-  async function run() {
-    if (!connection || !query || !draft.trim() || session.active.has(datasetId))
-      return;
-    const current = latest.current;
-    const executed = current.source!.query!;
-    const token = ++request.current;
-    const generation = session.generation;
-    session.active.add(datasetId);
-    session.notify();
-    setError("");
-    setNotice("");
-    const valid = () =>
-      mounted.current &&
-      request.current === token &&
-      session.generation === generation;
-    try {
-      const result = await connection.connector.query(executed.sql);
-      if (!valid()) return;
-      const maxRows = executionOptions?.maxRows ?? 1_000_000;
-      if (result.rowIds.length > maxRows)
-        throw new Error(
-          `Query result exceeds ${maxRows.toLocaleString()} rows. Narrow your SQL query and run again.`,
-        );
-      const data = new DataFrame(result).toJSON();
-      const changed = current.source!.data.columns.filter(
-        (old) =>
-          !data.columns.some(
-            (next) => next.id === old.id && next.type === old.type,
-          ),
-      );
-      const nextSource = {
-        ...latest.current.source!,
-        data,
-        query: {
-          ...executed,
-          lastRun: {
-            connectionId: executed.connectionId,
-            sql: executed.sql,
-            completedAt: new Date().toISOString(),
-          },
-        },
-      };
-      emit({
-        ...latest.current.value,
-        datasets: latest.current.value.datasets.map((d) =>
-          d.id === datasetId ? nextSource : d,
-        ),
-      });
-      setNotice(
-        changed.length
-          ? `Output schema changed: ${changed.map((c) => c.name).join(", ")}. Check dependent transformations and widgets.`
-          : "",
-      );
-    } catch (err) {
-      if (valid()) setError(message(err));
-    } finally {
-      session.active.delete(datasetId);
-      session.notify();
-    }
+  const schema =
+    discovery.state.status === "success" ? discovery.state.data : undefined;
+  const schemaError =
+    discovery.state.status === "error" ? discovery.state.error : "";
+  const schemaPending = discovery.state.status === "loading";
+  const {
+    pending,
+    feedback: { error, notice },
+    updateQuery,
+  } = execution;
+  function run() {
+    void execution.run();
   }
   if (!source || !query) return null;
   const changed =
@@ -296,7 +129,7 @@ function QueryEditor({
           value={query.connectionId}
           onChange={(e) =>
             updateQuery({
-              ...latest.current.source!.query!,
+              ...query,
               sql: draft,
               connectionId: e.target.value,
             })
@@ -331,10 +164,7 @@ function QueryEditor({
           <button
             type="button"
             disabled={!connection || schemaPending}
-            onClick={() => {
-              if (connection) session.schemas.delete(connection.id);
-              setSchemaRevision((n) => n + 1);
-            }}
+            onClick={discovery.refresh}
           >
             Refresh schema
           </button>
