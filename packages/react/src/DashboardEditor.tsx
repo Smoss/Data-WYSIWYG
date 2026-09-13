@@ -1,5 +1,5 @@
 import { widgetTypes, isFilterWidgetType } from "@data-wysiwyg/document";
-import { useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { uid } from "@data-wysiwyg/data";
 import {
   createWidget,
@@ -49,7 +49,12 @@ export function DashboardEditor({
   const history = useDocumentHistory(value, onChange);
   const engine = useEngine(value, workerFactory, executionOptions);
   const [querySession] = useState(createQuerySession);
-  querySession.generation = history.session;
+  useLayoutEffect(() => {
+    if (querySession.generation !== history.session) {
+      querySession.generation = history.session;
+      querySession.notify();
+    }
+  }, [querySession, history.session]);
   const configError = connectionError(connections);
   const [tab, setTab] = useState<"dashboard" | "data">("dashboard"),
     [datasetId, setDatasetId] = useState(""),

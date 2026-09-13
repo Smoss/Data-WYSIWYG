@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import React, { useState } from "react";
+import React, { StrictMode, useLayoutEffect, useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   act,
@@ -55,6 +55,8 @@ function setup(
     connector?: Connector;
     maxRows?: number;
     initial?: DashboardDocument;
+    strict?: boolean;
+    standalone?: boolean;
   } = {},
 ) {
   const connector = options.connector ?? {
@@ -84,19 +86,30 @@ function setup(
   let setConnections!: React.Dispatch<
     React.SetStateAction<readonly Connection[]>
   >;
+  let setLimit!: (limit: number | undefined) => void;
+  let setVisible!: (visible: boolean) => void;
   function Host() {
     const [value, setValue] = useState(latest);
+    const [maxRows, updateLimit] = useState(options.maxRows);
+    const [visible, updateVisible] = useState(true);
+    setLimit = updateLimit;
+    setVisible = updateVisible;
     const [connections, updateConnections] = useState<readonly Connection[]>([
       { id: "db", name: "Database", connector },
     ]);
     const history = useDocumentHistory(value, setValue);
     const [session] = useState(createQuerySession);
-    session.generation = history.session;
+    useLayoutEffect(() => {
+      if (session.generation !== history.session) {
+        session.generation = history.session;
+        session.notify();
+      }
+    }, [session, history.session]);
     latest = value;
     replace = setValue;
     setConnections = updateConnections;
     return (
-      <QuerySessionContext.Provider value={session}>
+      <QuerySessionContext.Provider value={options.standalone ? null : session}>
         <button onClick={history.undo}>Undo</button>
         <button onClick={history.redo}>Redo</button>
         <button
@@ -109,19 +122,31 @@ function setup(
         >
           Rename
         </button>
-        <QueryDatasetEditor
-          value={value}
-          onChange={history.commit}
-          datasetId={id}
-          connections={connections}
-          executionOptions={{ maxRows: options.maxRows }}
-        />
+        {visible && (
+          <QueryDatasetEditor
+            value={value}
+            onChange={history.commit}
+            datasetId={id}
+            connections={connections}
+            executionOptions={{ maxRows }}
+          />
+        )}
       </QuerySessionContext.Provider>
     );
   }
-  const rendered = render(<Host />);
+  const rendered = render(
+    options.strict ? (
+      <StrictMode>
+        <Host />
+      </StrictMode>
+    ) : (
+      <Host />
+    ),
+  );
   return {
     connector,
+    limit: (limit: number | undefined) => act(() => setLimit(limit)),
+    visible: (visible: boolean) => act(() => setVisible(visible)),
     latest: () => latest,
     source: () => {
       const ds = latest.datasets[0];
@@ -527,13 +552,166 @@ it("creates a query source from the dashboard toolbar independently of derived d
       }
     />,
   );
-  fireEvent.click(
-    screen.getByRole("button", { name: "Database query" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Database query" }));
   expect(change.mock.calls[0][0].datasets[0]).toMatchObject({
     kind: "source",
     name: "Database query",
     data: { columns: [], values: {}, rowIds: [] },
     query: { connectionId: "db", sql: "" },
   });
+});
+
+it.each([false, true])(
+  "uses the latest row limit for in-flight results (standalone=%s)",
+  async (standalone) => {
+    const job = deferred<TableData>();
+    const initial = fixture();
+    const source = initial.datasets[0];
+    if (source.kind !== "source") throw new Error();
+    source.query!.lastRun = {
+      connectionId: "db",
+      sql: source.query!.sql,
+      completedAt: "2026-09-12T12:00:00.000Z",
+    };
+    const host = setup({
+      initial,
+      standalone,
+      maxRows: 10,
+      connector: {
+        query: () => job.promise,
+        discoverSchema: async () => ({ tables: [] }),
+      },
+    });
+    const previous = host.source();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    host.limit(1);
+    await act(async () =>
+      job.resolve(
+        DataFrame.fromRecords([{ revenue: 1 }, { revenue: 2 }]).toJSON(),
+      ),
+    );
+    expect(screen.getByRole("alert").textContent).toContain("exceeds 1 rows");
+    expect(host.source().data).toBe(previous.data);
+    expect(host.source().query!.lastRun).toBe(previous.query!.lastRun);
+  },
+);
+it.each([10, undefined])(
+  "accepts in-flight results when the host raises the limit to %s",
+  async (limit) => {
+    const job = deferred<TableData>();
+    const host = setup({
+      maxRows: 1,
+      connector: {
+        query: () => job.promise,
+        discoverSchema: async () => ({ tables: [] }),
+      },
+    });
+    run();
+    host.limit(limit);
+    await act(async () =>
+      job.resolve(
+        DataFrame.fromRecords([{ revenue: 1 }, { revenue: 2 }]).toJSON(),
+      ),
+    );
+    expect(host.source().data.rowIds).toHaveLength(2);
+    expect(host.source().query!.lastRun).toBeDefined();
+    expect(screen.queryByRole("alert")).toBeNull();
+  },
+);
+it("saves the local draft on Run even without a blur event", async () => {
+  const host = setup();
+  fireEvent.change(screen.getByLabelText("SQL"), {
+    target: { value: "SELECT next FROM sales" },
+  });
+  expect(host.source().query!.sql).toBe("SELECT revenue FROM sales");
+  run();
+  await screen.findByRole("button", { name: "Refresh" });
+  expect(host.connector.query).toHaveBeenCalledWith("SELECT next FROM sales");
+  expect(host.source().query!.lastRun!.sql).toBe("SELECT next FROM sales");
+});
+it.each([false, true])(
+  "resets draft and discards execution on replacement in Strict Mode (standalone=%s)",
+  async (standalone) => {
+    const job = deferred<TableData>();
+    const host = setup({
+      strict: true,
+      standalone,
+      connector: {
+        query: () => job.promise,
+        discoverSchema: async () => ({ tables: [] }),
+      },
+    });
+    const original = host.source().data;
+    run();
+    host.replace({ ...host.latest() });
+    await act(async () => job.resolve(data()));
+    expect(host.source().data).toBe(original);
+    expect(host.source().query!.lastRun).toBeUndefined();
+    fireEvent.change(screen.getByLabelText("SQL"), {
+      target: { value: "unsaved" },
+    });
+    host.replace({ ...host.latest() });
+    expect(screen.getByLabelText("SQL")).toHaveProperty(
+      "value",
+      "SELECT revenue FROM sales",
+    );
+  },
+);
+it("keeps one request per dataset across Strict Mode remounts", async () => {
+  const job = deferred<TableData>();
+  const query = vi
+    .fn()
+    .mockReturnValueOnce(job.promise)
+    .mockResolvedValue(data());
+  const discoverSchema = vi.fn(async () => ({ tables: [] }));
+  const host = setup({ strict: true, connector: { query, discoverSchema } });
+  await waitFor(() => expect(discoverSchema).toHaveBeenCalledTimes(1));
+  const original = host.source().data;
+  run();
+  host.visible(false);
+  host.visible(true);
+  expect(screen.getByRole("button", { name: "Running…" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+  expect(query).toHaveBeenCalledTimes(1);
+  await act(async () => job.resolve(data()));
+  expect(host.source().data).toBe(original);
+  expect(host.source().query!.lastRun).toBeUndefined();
+  run();
+  await screen.findByRole("button", { name: "Refresh" });
+  expect(query).toHaveBeenCalledTimes(2);
+  expect(discoverSchema).toHaveBeenCalledTimes(1);
+});
+it("discards query and discovery responses from a replaced connector in Strict Mode", async () => {
+  const job = deferred<TableData>();
+  const schema = deferred<{ tables: [] }>();
+  const discoverSchema = vi.fn(() => schema.promise);
+  const host = setup({
+    strict: true,
+    connector: { query: () => job.promise, discoverSchema },
+  });
+  await waitFor(() => expect(discoverSchema).toHaveBeenCalledTimes(1));
+  const original = host.source().data;
+  run();
+  const replacement = {
+    query: vi.fn(async () => data()),
+    discoverSchema: vi.fn(async () => ({
+      tables: [{ name: "replacement", kind: "table" as const, columns: [] }],
+    })),
+  };
+  host.connections([
+    { id: "db", name: "New database", connector: replacement },
+  ]);
+  await screen.findByText("replacement");
+  await act(async () => {
+    job.resolve(data());
+    schema.resolve({ tables: [] });
+  });
+  expect(screen.getByText("replacement")).toBeTruthy();
+  expect(host.source().data).toBe(original);
+  expect(host.source().query!.lastRun).toBeUndefined();
+  run();
+  await screen.findByRole("button", { name: "Refresh" });
+  expect(replacement.query).toHaveBeenCalledTimes(1);
 });

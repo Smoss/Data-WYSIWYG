@@ -1541,7 +1541,8 @@ const connections: readonly Connection[] = [
           <p>
             Return a complete result or reject; never truncate silently. The
             editor validates results and rejects those above
-            executionOptions.maxRows (default 1,000,000). This is a
+            executionOptions.maxRows (default 1,000,000), using the current limit
+            when the response arrives even if it changed during execution. This is a
             post-transfer row check, not a server memory or transfer limit.
             Hosts enforce database permissions, timeouts, and resource limits.
             No cancellation or streaming method is included. Obsolete responses
