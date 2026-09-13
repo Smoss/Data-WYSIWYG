@@ -1,22 +1,24 @@
-import { useRef, useState, type ReactNode } from "react";
 import { uid } from "@data-wysiwyg/data";
 import {
   createWidget,
+  isFilterWidgetType,
+  widgetTypes,
   type DashboardDocument,
   type ExecutionOptions,
   type WidgetType,
 } from "@data-wysiwyg/document";
 import type { WorkerFactory } from "@data-wysiwyg/worker";
+import { useRef, useState, type ReactNode } from "react";
+import { DashboardCanvas } from "./Canvas.js";
+import { ChartEditor } from "./ChartEditor.js";
+import { DatasetEditor } from "./DatasetEditor.js";
+import { PipelineEditor } from "./PipelineEditor.js";
 import {
   useDocumentHistory,
   useEngine,
   type ControlledProps,
 } from "./state.js";
 import { FileUpload } from "./Upload.js";
-import { DatasetEditor } from "./DatasetEditor.js";
-import { PipelineEditor } from "./PipelineEditor.js";
-import { ChartEditor, widgetTypes } from "./ChartEditor.js";
-import { DashboardCanvas } from "./Canvas.js";
 export interface DashboardEditorProps extends ControlledProps {
   workerFactory?: WorkerFactory;
   executionOptions?: ExecutionOptions;
@@ -51,7 +53,7 @@ export function DashboardEditor({
     w.x = columns[0]?.id;
     w.y = columns.find((c) => c.type === "number")?.id;
     if (type === "kpi") w.aggregate = "sum";
-    if (type.includes("filter"))
+    if (isFilterWidgetType(type))
       w.filter = {
         column:
           (type === "range-filter"
@@ -66,6 +68,62 @@ export function DashboardEditor({
     commit({ ...value, widgets: [...value.widgets, w] });
     setSelected(w.id);
     setTab("dashboard");
+  }
+  function addDerivedDataset() {
+    if (!dataset) return;
+    const id = uid();
+    commit({
+      ...value,
+      datasets: [
+        ...value.datasets,
+        {
+          id,
+          name: `${dataset.name} prepared`,
+          kind: "derived",
+          sourceId: dataset.id,
+          steps: [],
+        },
+      ],
+    });
+    setDatasetId(id);
+    setTab("data");
+  }
+  function duplicateWidget() {
+    if (!widget) return;
+    const copy = {
+      ...widget,
+      id: uid(),
+      title: `${widget.title} copy`,
+      layout: {
+        ...widget.layout,
+        y: widget.layout.y + widget.layout.h,
+      },
+    };
+    commit({ ...value, widgets: [...value.widgets, copy] });
+    setSelected(copy.id);
+  }
+  function deleteWidget() {
+    commit({
+      ...value,
+      widgets: value.widgets.filter((w) => w.id !== selected),
+    });
+    setSelected("");
+  }
+  function renameDataset(name: string) {
+    if (!dataset) return;
+    commit({
+      ...value,
+      datasets: value.datasets.map((item) =>
+        item.id === dataset.id ? { ...item, name } : item,
+      ),
+    });
+  }
+  function deleteDataset() {
+    if (!dataset) return;
+    commit({
+      ...value,
+      datasets: value.datasets.filter((item) => item.id !== dataset.id),
+    });
   }
   return (
     <div className={`dw-root dw-editor ${className}`}>
@@ -146,24 +204,7 @@ export function DashboardEditor({
             <button
               type="button"
               className="dw-wide"
-              onClick={() => {
-                const id = uid();
-                commit({
-                  ...value,
-                  datasets: [
-                    ...value.datasets,
-                    {
-                      id,
-                      name: `${dataset.name} prepared`,
-                      kind: "derived",
-                      sourceId: dataset.id,
-                      steps: [],
-                    },
-                  ],
-                });
-                setDatasetId(id);
-                setTab("data");
-              }}
+              onClick={addDerivedDataset}
             >
               ＋ Derived dataset
             </button>
@@ -220,29 +261,10 @@ export function DashboardEditor({
                   Dataset name
                   <input
                     value={dataset.name}
-                    onChange={(e) =>
-                      commit({
-                        ...value,
-                        datasets: value.datasets.map((d) =>
-                          d.id === dataset.id
-                            ? { ...d, name: e.target.value }
-                            : d,
-                        ),
-                      })
-                    }
+                    onChange={(e) => renameDataset(e.target.value)}
                   />
                 </label>
-                <button
-                  type="button"
-                  onClick={() =>
-                    commit({
-                      ...value,
-                      datasets: value.datasets.filter(
-                        (d) => d.id !== dataset.id,
-                      ),
-                    })
-                  }
-                >
+                <button type="button" onClick={deleteDataset}>
                   Delete dataset
                 </button>
               </div>
@@ -276,34 +298,10 @@ export function DashboardEditor({
             />
             {widget && (
               <div className="dw-widget-actions">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const copy = {
-                      ...widget,
-                      id: uid(),
-                      title: `${widget.title} copy`,
-                      layout: {
-                        ...widget.layout,
-                        y: widget.layout.y + widget.layout.h,
-                      },
-                    };
-                    commit({ ...value, widgets: [...value.widgets, copy] });
-                    setSelected(copy.id);
-                  }}
-                >
+                <button type="button" onClick={duplicateWidget}>
                   Duplicate widget
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    commit({
-                      ...value,
-                      widgets: value.widgets.filter((w) => w.id !== selected),
-                    });
-                    setSelected("");
-                  }}
-                >
+                <button type="button" onClick={deleteWidget}>
                   Delete widget
                 </button>
               </div>

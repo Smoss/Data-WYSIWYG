@@ -1,8 +1,19 @@
-import { useEffect, useState, useRef } from "react";
-import { type TableData } from "@data-wysiwyg/data";
+import { type Cell, type TableData } from "@data-wysiwyg/data";
 import { editSourceCell } from "@data-wysiwyg/document";
-import type { EngineClient, DatasetInfo } from "@data-wysiwyg/worker";
+import type { DatasetInfo, EngineClient } from "@data-wysiwyg/worker";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { EditableCell } from "./EditableCell.js";
 import { useEngine, type ControlledProps } from "./state.js";
+const GRID = {
+  rowHeight: 34,
+  columnWidth: 155,
+  viewportHeight: 400,
+  minWidth: 500,
+  overscan: 3,
+  pageSize: 100,
+  fetchSize: 150,
+  visibleRows: 19,
+} as const;
 export interface DatasetEditorProps extends ControlledProps {
   datasetId: string;
   client?: EngineClient;
@@ -31,8 +42,11 @@ export function DatasetEditor({
   const source = ds?.kind === "source" ? ds.data : undefined;
   const length = source?.rowIds.length ?? info?.length ?? 0,
     columns = source?.columns ?? info?.columns ?? [];
-  const start = Math.max(0, Math.floor(scroll / 34) - 3),
-    offset = Math.floor(start / 100) * 100;
+  const start = Math.max(
+      0,
+      Math.floor(scroll / GRID.rowHeight) - GRID.overscan,
+    ),
+    offset = Math.floor(start / GRID.pageSize) * GRID.pageSize;
   useEffect(() => {
     setScroll(0);
     if (scrollElement.current) scrollElement.current.scrollTop = 0;
@@ -43,7 +57,7 @@ export function DatasetEditor({
     if (source || !client || !info || info.error) return;
     let active = true;
     setPage(undefined);
-    client.page(datasetId, offset, 150).then(
+    client.page(datasetId, offset, GRID.fetchSize).then(
       (data) => {
         if (active) {
           setPage({ offset, data });
@@ -58,11 +72,34 @@ export function DatasetEditor({
       active = false;
     };
   }, [datasetId, offset, client, info, source]);
+  function commitCell(
+    rowId: string | undefined,
+    columnId: string,
+    next: Cell,
+  ): void {
+    if (!rowId) return;
+    try {
+      onChange(editSourceCell(value, datasetId, rowId, columnId, next));
+      setError("");
+    } catch (error) {
+      setError((error as Error).message);
+      throw error;
+    }
+  }
   if (!ds) return <p className="dw-empty">Choose a dataset.</p>;
   const data = source ?? page?.data;
-  const count = Math.min(19, Math.max(0, length - start));
+  const count = Math.min(GRID.visibleRows, Math.max(0, length - start));
   return (
-    <section className={`dw-dataset ${className}`} aria-label="Dataset editor">
+    <section
+      className={`dw-dataset ${className}`}
+      aria-label="Dataset editor"
+      style={
+        {
+          "--dw-grid-row-height": `${GRID.rowHeight}px`,
+          "--dw-grid-column-width": `${GRID.columnWidth}px`,
+        } as CSSProperties
+      }
+    >
       <header>
         <div>
           <h3>{ds.name}</h3>
@@ -79,11 +116,16 @@ export function DatasetEditor({
         className="dw-grid"
         ref={scrollElement}
         onScroll={(e) => setScroll(e.currentTarget.scrollTop)}
-        style={{ height: 400, overflow: "auto" }}
+        style={{ height: GRID.viewportHeight, overflow: "auto" }}
       >
         <table
           aria-label={`${ds.name} data`}
-          style={{ minWidth: Math.max(500, columns.length * 155) }}
+          style={{
+            minWidth: Math.max(
+              GRID.minWidth,
+              columns.length * GRID.columnWidth,
+            ),
+          }}
         >
           <thead>
             <tr>
@@ -101,7 +143,7 @@ export function DatasetEditor({
               <tr aria-hidden="true">
                 <td
                   colSpan={columns.length + 1}
-                  style={{ height: start * 34, padding: 0 }}
+                  style={{ height: start * GRID.rowHeight, padding: 0 }}
                 />
               </tr>
             )}
@@ -115,35 +157,11 @@ export function DatasetEditor({
                   {columns.map((c) => (
                     <td key={c.id}>
                       {source && !readOnly ? (
-                        <input
-                          aria-label={`Row ${i + 1} ${c.name}`}
+                        <EditableCell
+                          label={`Row ${i + 1} ${c.name}`}
                           key={`${rowId}:${c.id}:${String(data?.values[c.id]?.[local])}`}
-                          defaultValue={String(
-                            data?.values[c.id]?.[local] ?? "",
-                          )}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") e.currentTarget.blur();
-                          }}
-                          onBlur={(e) => {
-                            if (!rowId) return;
-                            const old = data?.values[c.id]?.[local];
-                            if (e.target.value === String(old ?? "")) return;
-                            try {
-                              onChange(
-                                editSourceCell(
-                                  value,
-                                  datasetId,
-                                  rowId,
-                                  c.id,
-                                  e.target.value === "" ? null : e.target.value,
-                                ),
-                              );
-                              setError("");
-                            } catch (err) {
-                              setError((err as Error).message);
-                              e.target.value = String(old ?? "");
-                            }
-                          }}
+                          value={data?.values[c.id]?.[local]}
+                          onCommit={(next) => commitCell(rowId, c.id, next)}
                         />
                       ) : rowId ? (
                         String(data?.values[c.id]?.[local] ?? "∅")
@@ -159,7 +177,10 @@ export function DatasetEditor({
               <tr aria-hidden="true">
                 <td
                   colSpan={columns.length + 1}
-                  style={{ height: (length - start - count) * 34, padding: 0 }}
+                  style={{
+                    height: (length - start - count) * GRID.rowHeight,
+                    padding: 0,
+                  }}
                 />
               </tr>
             )}

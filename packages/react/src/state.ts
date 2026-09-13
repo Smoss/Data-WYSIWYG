@@ -1,4 +1,3 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createDocument,
   type DashboardDocument,
@@ -9,6 +8,7 @@ import {
   type ExecutionResult,
   type WorkerFactory,
 } from "@data-wysiwyg/worker";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 export interface ControlledProps {
   workerFactory?: WorkerFactory;
   executionOptions?: ExecutionOptions;
@@ -23,6 +23,7 @@ export function useDashboardState(
   const [value, onChange] = useState(initial);
   return { value, onChange };
 }
+const HISTORY_CAPACITY = 50;
 export function useDocumentHistory(
   value: DashboardDocument,
   onChange: (doc: DashboardDocument) => void,
@@ -39,7 +40,7 @@ export function useDocumentHistory(
   const commit = (next: DashboardDocument) => {
     if (next === value) return;
     const h = history.current;
-    h.past = [...h.past.slice(-49), value];
+    h.past = [...h.past.slice(-(HISTORY_CAPACITY - 1)), value];
     h.future = [];
     h.expected = next;
     onChange(next);

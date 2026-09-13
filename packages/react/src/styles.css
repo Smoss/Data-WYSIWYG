@@ -364,8 +364,8 @@
 }
 .dw-root .dw-grid td {
   padding: 0;
-  height: 34px;
-  max-height: 34px;
+  height: var(--dw-grid-row-height, 34px);
+  max-height: var(--dw-grid-row-height, 34px);
 }
 .dw-root .dw-grid td:first-child {
   padding: 0 10px;
@@ -376,7 +376,7 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  height: 34px;
+  height: var(--dw-grid-row-height, 34px);
   padding: 5px 10px;
 }
 .dw-grid th {

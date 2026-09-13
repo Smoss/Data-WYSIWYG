@@ -1,22 +1,22 @@
-import { dataTypes, binaryOps, functionNames, functionDefinitions, aggregateOps, aggregateDefinitions, joinModes, stepKinds } from "@data-wysiwyg/data";
-import type { DatasetInfo } from "@data-wysiwyg/worker";
 import type { Widget, WidgetType } from "@data-wysiwyg/document";
+import {
+  CANVAS_COLUMNS,
+  MAX_CHART_MARKS,
+  MIN_WIDGET_HEIGHT,
+  MIN_WIDGET_WIDTH,
+  isFilterWidgetType,
+  isValidLayout,
+  widgetAggregations,
+  widgetTypes,
+} from "@data-wysiwyg/document";
+import type { DatasetInfo } from "@data-wysiwyg/worker";
+import { ColumnSelect } from "./ColumnSelect.js";
 import { useEngine, type ControlledProps } from "./state.js";
-import { ColumnSelect } from "./PipelineEditor.js";
 export interface ChartEditorProps extends ControlledProps {
   widgetId: string;
   datasets?: Record<string, DatasetInfo>;
 }
-export const widgetTypes: WidgetType[] = [
-  "bar",
-  "line",
-  "area",
-  "scatter",
-  "kpi",
-  "table",
-  "category-filter",
-  "range-filter",
-];
+export { widgetTypes } from "@data-wysiwyg/document";
 export function ChartEditor({
   value,
   onChange,
@@ -91,7 +91,7 @@ export function ChartEditor({
           ))}
         </select>
       </label>
-      {w.type.includes("filter") ? (
+      {isFilterWidgetType(w.type) ? (
         <ColumnSelect
           label="Filter column"
           columns={
@@ -128,7 +128,7 @@ export function ChartEditor({
                   change({ aggregate: e.target.value as Widget["aggregate"] })
                 }
               >
-                {["none", "count", "sum", "mean", "min", "max"].map((a) => (
+                {widgetAggregations.map((a) => (
                   <option key={a}>{a}</option>
                 ))}
               </select>
@@ -168,10 +168,12 @@ export function ChartEditor({
                 type="checkbox"
                 checked={!!w.sample}
                 onChange={(e) =>
-                  change({ sample: e.target.checked ? 5000 : undefined })
+                  change({
+                    sample: e.target.checked ? MAX_CHART_MARKS : undefined,
+                  })
                 }
               />
-              Allow sampling to 5,000 marks
+              Allow sampling to {MAX_CHART_MARKS.toLocaleString("en-US")} marks
             </label>
           </>
         )
@@ -186,26 +188,25 @@ export function ChartEditor({
                 aria-label={`Widget ${k}`}
                 type="number"
                 value={w.layout[k]}
-                min={k === "w" ? 1 : k === "h" ? 2 : 0}
+                min={
+                  k === "w"
+                    ? MIN_WIDGET_WIDTH
+                    : k === "h"
+                      ? MIN_WIDGET_HEIGHT
+                      : 0
+                }
                 max={
                   k === "x"
-                    ? 12 - w.layout.w
+                    ? CANVAS_COLUMNS - w.layout.w
                     : k === "w"
-                      ? 12 - w.layout.x
+                      ? CANVAS_COLUMNS - w.layout.x
                       : undefined
                 }
                 onChange={(e) => {
                   const n = Number(e.target.value);
                   if (!Number.isInteger(n)) return;
                   const layout = { ...w.layout, [k]: n };
-                  if (
-                    layout.x >= 0 &&
-                    layout.y >= 0 &&
-                    layout.w >= 1 &&
-                    layout.h >= 2 &&
-                    layout.x + layout.w <= 12
-                  )
-                    change({ layout });
+                  if (isValidLayout(layout)) change({ layout });
                 }}
               />
             </label>
