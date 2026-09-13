@@ -521,12 +521,15 @@ it("uses local frames for chart and filter edits and renders the viewer without 
   }
 });
 
-it("resets uncommitted SQL on external document replacement", () => {
+it("commits SQL immediately and restores an external document replacement", () => {
   const host = setup();
+  const original = host.latest();
   fireEvent.change(screen.getByLabelText("SQL"), {
     target: { value: "unsaved SQL" },
   });
-  host.replace({ ...host.latest() });
+  expect(host.source().query!.sql).toBe("unsaved SQL");
+  expect(host.connector.query).not.toHaveBeenCalled();
+  host.replace({ ...original });
   expect(screen.getByLabelText("SQL")).toHaveProperty(
     "value",
     "SELECT revenue FROM sales",
@@ -618,12 +621,12 @@ it.each([10, undefined])(
     expect(screen.queryByRole("alert")).toBeNull();
   },
 );
-it("saves the local draft on Run even without a blur event", async () => {
+it("runs the immediately saved draft without a blur event", async () => {
   const host = setup();
   fireEvent.change(screen.getByLabelText("SQL"), {
     target: { value: "SELECT next FROM sales" },
   });
-  expect(host.source().query!.sql).toBe("SELECT revenue FROM sales");
+  expect(host.source().query!.sql).toBe("SELECT next FROM sales");
   run();
   await screen.findByRole("button", { name: "Refresh" });
   expect(host.connector.query).toHaveBeenCalledWith("SELECT next FROM sales");
@@ -647,10 +650,11 @@ it.each([false, true])(
     await act(async () => job.resolve(data()));
     expect(host.source().data).toBe(original);
     expect(host.source().query!.lastRun).toBeUndefined();
+    const beforeEdit = host.latest();
     fireEvent.change(screen.getByLabelText("SQL"), {
       target: { value: "unsaved" },
     });
-    host.replace({ ...host.latest() });
+    host.replace({ ...beforeEdit });
     expect(screen.getByLabelText("SQL")).toHaveProperty(
       "value",
       "SELECT revenue FROM sales",

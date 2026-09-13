@@ -210,7 +210,6 @@ function QueryEditor({
             id={sqlId}
             spellCheck={false}
             value={draft}
-            onBlur={editor.saveDraft}
             onChange={(e) => editor.editDraft(e.target.value)}
           />
           <button

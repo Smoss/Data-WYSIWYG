@@ -522,3 +522,5 @@ export function editSourceCell(
     ),
   };
 }
+
+export * from "./persistence.js";

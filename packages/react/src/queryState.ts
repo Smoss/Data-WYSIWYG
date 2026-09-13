@@ -206,8 +206,8 @@ export function useQueryEditorState(
     dispatch({ type: "schemaRefreshRequested" });
   }
   function editDraft(sql: string) {
-    request.current.token++;
-    dispatch({ type: "draftChanged", sql });
+    const query = request.current.inputs.source?.query;
+    if (query) updateQuery({ ...query, sql });
   }
   function saveDraft() {
     const query = request.current.inputs.source?.query;
