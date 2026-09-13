@@ -1,4 +1,20 @@
-import { dataTypes, aggregateDefinitions, DEFAULT_MAX_ROWS, type DataType, type BinaryOp, type FunctionName, type AggregateOp, type JoinMode, type ImportFormat } from "./definitions.js";
+import { convert } from "./conversion.js";
+export { convert } from "./conversion.js";
+import { evaluate } from "./expression.js";
+import { compareRows, calculateAggregate } from "./operations.js";
+import { parseCSVTable } from "./csv.js";
+export { parseCSV } from "./csv.js";
+import {
+  dataTypes,
+  aggregateDefinitions,
+  DEFAULT_MAX_ROWS,
+  type DataType,
+  type BinaryOp,
+  type FunctionName,
+  type AggregateOp,
+  type JoinMode,
+  type ImportFormat,
+} from "./definitions.js";
 export * from "./definitions.js";
 export type Cell = string | number | boolean | null;
 export interface Column {
@@ -49,53 +65,6 @@ export const binary = (
 ): Expression => ({ kind: "binary", op, left, right });
 export const uid = (): string => globalThis.crypto.randomUUID();
 
-export function convert(value: unknown, type: DataType): Cell {
-  if (!dataTypes.includes(type)) throw new Error(`Unknown column type: ${type}`);
-  if (
-    value === undefined ||
-    value === null ||
-    (typeof value === "number" && Number.isNaN(value))
-  )
-    return null;
-  if (
-    !["string", "number", "boolean"].includes(typeof value) &&
-    !(value instanceof Date)
-  )
-    throw new Error("Nested values are unsupported. Use flat records.");
-  if (type === "string") return String(value);
-  if (value === "") return null;
-  if (type === "number") {
-    if (typeof value !== "number" && typeof value !== "string")
-      throw new Error(`Cannot convert ${String(value)} to number`);
-    const n = Number(value);
-    if (Number.isFinite(n)) return n;
-  }
-  if (type === "boolean") {
-    if (value === true || value === "true") return true;
-    if (value === false || value === "false") return false;
-  }
-  if (type === "datetime") {
-    // Unzoned ISO values are interpreted as UTC, independent of the host timezone.
-    let s = value instanceof Date ? value.toISOString() : String(value);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) s += "T00:00:00Z";
-    else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(s))
-      s += "Z";
-    const datePart = /^(\d{4})-(\d{2})-(\d{2})T/.exec(s);
-    if (datePart) {
-      const date = new Date(0);
-      date.setUTCFullYear(
-        Number(datePart[1]),
-        Number(datePart[2]) - 1,
-        Number(datePart[3]),
-      );
-      if (date.toISOString().slice(0, 10) !== s.slice(0, 10))
-        throw new Error(`Invalid calendar date: ${s}`);
-    }
-    if (/^\d{4}-\d{2}-\d{2}T/.test(s) && Number.isFinite(Date.parse(s)))
-      return new Date(s).toISOString();
-  }
-  throw new Error(`Cannot convert ${JSON.stringify(value)} to ${type}`);
-}
 function infer(values: unknown[]): DataType {
   const present = values.filter((v) => v != null && v !== "");
   if (!present.length) return "string";
@@ -124,72 +93,6 @@ function infer(values: unknown[]): DataType {
   )
     return "datetime";
   return "string";
-}
-function evaluate(expr: Expression, get: (id: string) => Cell): Cell {
-  if (expr.kind === "column") return get(expr.column);
-  if (expr.kind === "literal") return expr.value;
-  if (expr.kind === "call") {
-    const a = expr.args.map((e) => evaluate(e, get));
-    const arity = expr.fn === "contains" ? 2 : 1;
-    if (a.length !== arity)
-      throw new Error(`${expr.fn} needs ${arity} arguments`);
-    if (expr.fn === "isNull") return a[0] === null;
-    if (a.some((v) => v === null)) return null;
-    if (expr.fn === "not") {
-      if (typeof a[0] !== "boolean") throw new Error("not requires a boolean");
-      return !a[0];
-    }
-    if (typeof a[0] !== "string")
-      throw new Error(`${expr.fn} requires a string`);
-    switch (expr.fn) {
-      case "lower":
-        return a[0].toLowerCase();
-      case "upper":
-        return a[0].toUpperCase();
-      case "length":
-        return a[0].length;
-      case "contains":
-        return a[0].includes(String(a[1]));
-    }
-  }
-  if (expr.kind !== "binary") throw new Error("Invalid expression");
-  const l = evaluate(expr.left, get),
-    r = evaluate(expr.right, get);
-  if (l === null || r === null) return null;
-  if (expr.op === "and" || expr.op === "or") {
-    if (typeof l !== "boolean" || typeof r !== "boolean")
-      throw new Error("Logical operators require booleans");
-    return expr.op === "and" ? l && r : l || r;
-  }
-  if (expr.op === "==") return l === r;
-  if (expr.op === "!=") return l !== r;
-  if (typeof l !== typeof r)
-    throw new Error("Operands must have matching types");
-  switch (expr.op) {
-    case ">":
-      return l > r;
-    case ">=":
-      return l >= r;
-    case "<":
-      return l < r;
-    case "<=":
-      return l <= r;
-    default: {
-      if (typeof l !== "number" || typeof r !== "number")
-        throw new Error("Arithmetic requires numbers");
-      const n =
-        expr.op === "+"
-          ? l + r
-          : expr.op === "-"
-            ? l - r
-            : expr.op === "*"
-              ? l * r
-              : r === 0
-                ? NaN
-                : l / r;
-      return Number.isFinite(n) ? n : null;
-    }
-  }
 }
 export class DataFrame {
   private readonly data: TableData;
@@ -362,14 +265,7 @@ export class DataFrame {
     const v = this.data.values[column];
     return this.take(
       Array.from({ length: this.length }, (_, i) => i).sort((a, b) =>
-        v[a] === null
-          ? v[b] === null
-            ? a - b
-            : 1
-          : v[b] === null
-            ? -1
-            : (v[a]! < v[b]! ? -1 : v[a]! > v[b]! ? 1 : 0) *
-                (descending ? -1 : 1) || a - b,
+        compareRows(v[a], v[b], a, b, descending),
       ),
     );
   }
@@ -445,18 +341,7 @@ export class DataFrame {
               .map((i) => this.data.values[a.column!][i])
               .filter((v) => v !== null)
           : [];
-        let result: Cell = null;
-        if (a.op === "count") result = a.column ? vs.length : indices.length;
-        else if (vs.length) {
-          if (a.op === "sum" || a.op === "mean") {
-            result = vs.reduce<number>((s, v) => s + Number(v), 0);
-            if (a.op === "mean") result /= vs.length;
-          } else
-            result = vs.reduce((s, v) =>
-              a.op === "min" ? (v! < s! ? v : s) : v! > s! ? v : s,
-            );
-        }
-        values[a.id].push(result);
+        values[a.id].push(calculateAggregate(a, vs, indices.length));
       }
     }
     return new DataFrame({
@@ -519,75 +404,6 @@ export class DataFrame {
     );
   }
 }
-// RFC 4180-style parser: quoted newlines, escaped quotes, CRLF, BOM and ragged-row errors.
-function parseCSVTable(text: string): {
-  headers: string[];
-  records: Record<string, string>[];
-} {
-  text = text.replace(/^\uFEFF/, "");
-  if (!text.trim()) return { headers: [], records: [] };
-  const rows: string[][] = [];
-  let row: string[] = [],
-    field = "",
-    quoted = false,
-    closed = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quoted) {
-      if (c === '"') {
-        if (text[i + 1] === '"') {
-          field += '"';
-          i++;
-        } else {
-          quoted = false;
-          closed = true;
-        }
-      } else field += c;
-      continue;
-    }
-    if (c === '"') {
-      if (field || closed) throw new Error("Invalid CSV quote");
-      quoted = true;
-    } else if (c === ",") {
-      row.push(field);
-      field = "";
-      closed = false;
-    } else if (c === "\n" || c === "\r") {
-      if (c === "\r" && text[i + 1] === "\n") i++;
-      row.push(field);
-      rows.push(row);
-      row = [];
-      field = "";
-      closed = false;
-    } else {
-      if (closed) throw new Error("Unexpected text after quoted CSV field");
-      field += c;
-    }
-  }
-  if (quoted) throw new Error("Unterminated CSV quote");
-  if (row.length || field || closed) {
-    row.push(field);
-    rows.push(row);
-  }
-  const headers = rows.shift()!;
-  if (
-    headers.some((h) => !h.trim()) ||
-    new Set(headers).size !== headers.length
-  )
-    throw new Error("CSV headers must be nonempty and unique");
-  return {
-    headers,
-    records: rows.map((r, i) => {
-      if (r.length !== headers.length)
-        throw new Error(
-          `CSV row ${i + 2} has ${r.length} fields; expected ${headers.length}`,
-        );
-      return Object.fromEntries(headers.map((h, j) => [h, r[j]]));
-    }),
-  };
-}
-export const parseCSV = (text: string): Record<string, string>[] =>
-  parseCSVTable(text).records;
 export function importData(
   text: string,
   format: ImportFormat,
