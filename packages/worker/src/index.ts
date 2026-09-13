@@ -1,3 +1,4 @@
+import { isFilterWidgetType } from "@data-wysiwyg/document";
 import { DEFAULT_MAX_ROWS, type ImportFormat } from "@data-wysiwyg/data";
 import type { DataType, TableData } from "@data-wysiwyg/data";
 import type {
@@ -6,7 +7,12 @@ import type {
   Dataset,
   Widget,
 } from "@data-wysiwyg/document";
-import type { Request, Response, ExecutionResult } from "./protocol.js";
+import type {
+  Request,
+  RequestPayload,
+  Response,
+  ExecutionResult,
+} from "./protocol.js";
 export type { DatasetInfo, ExecutionResult } from "./protocol.js";
 export type WorkerFactory = () => Worker;
 
@@ -42,7 +48,7 @@ function widgetQuery(widgets: Widget[]): string {
       sample: w.sample,
       filter: w.filter,
       // Filter titles appear in evaluation errors.
-      title: w.type.includes("filter") ? w.title : undefined,
+      title: isFilterWidgetType(w.type) ? w.title : undefined,
     })),
   );
 }
@@ -86,13 +92,7 @@ export class EngineClient {
     }
     return this.worker;
   }
-  private request<T>(
-    r:
-      | Omit<Extract<Request, { kind: "execute" }>, "id">
-      | Omit<Extract<Request, { kind: "evaluate" }>, "id">
-      | Omit<Extract<Request, { kind: "import" }>, "id">
-      | Omit<Extract<Request, { kind: "page" }>, "id">,
-  ): Promise<T> {
+  private request<T>(r: RequestPayload): Promise<T> {
     return new Promise((resolve, reject) => {
       const id = ++this.next;
       try {

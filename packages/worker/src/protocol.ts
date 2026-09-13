@@ -29,3 +29,7 @@ export type Request = { id: number } & (
 export type Response =
   | { id: number; ok: true; value: ExecutionResult | TableData }
   | { id: number; ok: false; error: string };
+
+// Distribute over the request union so each payload keeps its own fields.
+type WithoutId<T> = T extends unknown ? Omit<T, "id"> : never;
+export type RequestPayload = WithoutId<Request>;

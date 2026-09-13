@@ -1,6 +1,26 @@
+import {
+  widgetTypes,
+  widgetAggregations,
+  isFilterWidgetType,
+  MAX_CHART_MARKS,
+  MAX_FILTER_CATEGORIES,
+  TABLE_PREVIEW_ROWS,
+  CANVAS_COLUMNS,
+  MIN_WIDGET_WIDTH,
+  MIN_WIDGET_HEIGHT,
+  isValidLayout,
+  type WidgetType,
+  type WidgetAggregation,
+} from "./definitions.js";
+export * from "./definitions.js";
 import { z } from "zod";
 import {
-  dataTypes, binaryOps, functionNames, aggregateOps, joinModes, DEFAULT_MAX_ROWS,
+  dataTypes,
+  binaryOps,
+  functionNames,
+  aggregateOps,
+  joinModes,
+  DEFAULT_MAX_ROWS,
   DataFrame,
   convert,
   binary,
@@ -17,15 +37,6 @@ export type Dataset = { id: string; name: string } & (
   | { kind: "source"; data: TableData }
   | { kind: "derived"; sourceId: string; steps: Step[] }
 );
-export type WidgetType =
-  | "bar"
-  | "line"
-  | "area"
-  | "scatter"
-  | "kpi"
-  | "table"
-  | "category-filter"
-  | "range-filter";
 export interface Widget {
   id: string;
   type: WidgetType;
@@ -33,7 +44,7 @@ export interface Widget {
   datasetId: string;
   x?: string;
   y?: string;
-  aggregate?: "none" | "count" | "sum" | "mean" | "min" | "max";
+  aggregate?: WidgetAggregation;
   color: string;
   legend: boolean;
   xLabel: string;
@@ -69,7 +80,7 @@ export const createWidget = (type: WidgetType, datasetId: string): Widget => ({
       ? "Metric"
       : type === "table"
         ? "Data table"
-        : type.includes("filter")
+        : isFilterWidgetType(type)
           ? "Filter"
           : "Untitled chart",
   datasetId,
@@ -161,26 +172,17 @@ const dataset = z.discriminatedUnion("kind", [
 ]);
 const widget = z.object({
   id: z.string().min(1),
-  type: z.enum([
-    "bar",
-    "line",
-    "area",
-    "scatter",
-    "kpi",
-    "table",
-    "category-filter",
-    "range-filter",
-  ]),
+  type: z.enum(widgetTypes),
   title: z.string(),
   datasetId: z.string(),
   x: z.string().optional(),
   y: z.string().optional(),
-  aggregate: z.enum(["none", "count", "sum", "mean", "min", "max"]).optional(),
+  aggregate: z.enum(widgetAggregations).optional(),
   color: z.string(),
   legend: z.boolean(),
   xLabel: z.string(),
   yLabel: z.string(),
-  sample: z.number().int().min(1).max(5000).optional(),
+  sample: z.number().int().min(1).max(MAX_CHART_MARKS).optional(),
   filter: z
     .object({
       column: z.string(),
@@ -191,12 +193,16 @@ const widget = z.object({
     .optional(),
   layout: z
     .object({
-      x: z.number().int().min(0).max(11),
+      x: z
+        .number()
+        .int()
+        .min(0)
+        .max(CANVAS_COLUMNS - 1),
       y: z.number().int().min(0),
-      w: z.number().int().min(1).max(12),
-      h: z.number().int().min(2),
+      w: z.number().int().min(MIN_WIDGET_WIDTH).max(CANVAS_COLUMNS),
+      h: z.number().int().min(MIN_WIDGET_HEIGHT),
     })
-    .refine((v) => v.x + v.w <= 12, "Widget exceeds canvas width"),
+    .refine(isValidLayout, "Widget exceeds canvas width"),
 });
 const schema = z.object({
   version: z.literal(1),
@@ -280,7 +286,9 @@ export function executeDocument(
         }
       }
       if (f.length > (options.maxRows ?? DEFAULT_MAX_ROWS))
-        throw new Error(`Output exceeds ${options.maxRows ?? DEFAULT_MAX_ROWS} rows`);
+        throw new Error(
+          `Output exceeds ${options.maxRows ?? DEFAULT_MAX_ROWS} rows`,
+        );
       frames.set(id, f);
       return f;
     } finally {
@@ -302,7 +310,7 @@ export function filteredFrame(
 ): DataFrame {
   let result = frame;
   for (const w of widgets.filter(
-    (w) => w.datasetId === datasetId && w.type.includes("filter") && w.filter,
+    (w) => w.datasetId === datasetId && isFilterWidgetType(w.type) && w.filter,
   )) {
     const f = w.filter!;
     if (!frame.columns.some((c) => c.id === f.column))
@@ -329,100 +337,129 @@ export interface WidgetResult {
   sampled: boolean;
   error?: string;
 }
+function evaluateFilter(frame: DataFrame, w: Widget): WidgetResult {
+  const c = frame.columns.find((c) => c.id === w.filter?.column);
+  if (!c) throw new Error("Choose a filter column");
+  if (w.type === "range-filter" && c.type !== "number")
+    throw new Error("Range filters require a numeric column");
+  if (w.type === "range-filter")
+    return { rows: [], columns: [c], total: frame.length, sampled: false };
+  const d = frame.select([c.id]).group([c.id], []);
+  if (d.length > MAX_FILTER_CATEGORIES)
+    throw new Error(
+      "Filter has more than 5,000 categories. Choose another column.",
+    );
+  const data = d.toJSON();
+  return {
+    rows: data.rowIds.map((_, i) => ({ value: data.values[c.id][i] })),
+    columns: [c],
+    total: d.length,
+    sampled: false,
+  };
+}
+function prepareMeasure(
+  input: DataFrame,
+  w: Widget,
+): { data: DataFrame; measure: string | undefined } {
+  let data = input;
+  let measure = w.y;
+  if (w.type !== "table") {
+    if (w.type !== "kpi" && !w.x) throw new Error("Choose an X field");
+    if (w.aggregate && w.aggregate !== "none") {
+      // Identity and display name are independent; neither reserves a source
+      // column name or ID. Keep the allocated ID as the result binding.
+      const columns = data.columns;
+      measure = "__measure";
+      for (let suffix = 2; columns.some((c) => c.id === measure); suffix++)
+        measure = `__measure:${suffix}`;
+      let label = "Value";
+      for (let suffix = 2; columns.some((c) => c.name === label); suffix++)
+        label = `Value ${suffix}`;
+      data = data.group(w.type === "kpi" ? [] : [w.x!], [
+        {
+          id: measure,
+          name: label,
+          op: w.aggregate,
+          column: w.aggregate === "count" ? undefined : w.y,
+        },
+      ]);
+    } else if (!w.y) throw new Error("Choose a Y field");
+    if (w.type === "kpi" && (!w.aggregate || w.aggregate === "none"))
+      throw new Error("Choose an aggregation for the metric");
+  }
+  return { data, measure };
+}
+function sampleChart(input: DataFrame, w: Widget) {
+  let data = input;
+  const total = data.length;
+  let sampled = false;
+  if (total > MAX_CHART_MARKS && w.type !== "table") {
+    if (!w.sample)
+      throw new Error(
+        `${total.toLocaleString()} marks exceed the 5,000 limit. Aggregate or enable sampling.`,
+      );
+    data = data.sample(Math.min(MAX_CHART_MARKS, w.sample));
+    sampled = true;
+  }
+  return { data, total, sampled };
+}
+function validateBindings(
+  data: DataFrame,
+  w: Widget,
+  measure: string | undefined,
+): void {
+  if (w.type !== "table") {
+    if (!data.columns.some((c) => c.id === measure))
+      throw new Error("Unknown Y field");
+    if (w.type !== "kpi" && !data.columns.some((c) => c.id === w.x))
+      throw new Error("Unknown X field");
+    if (data.columns.find((c) => c.id === measure)?.type !== "number")
+      throw new Error("Chart values must be numeric");
+    if (
+      w.type === "scatter" &&
+      data.columns.find((c) => c.id === w.x)?.type !== "number"
+    )
+      throw new Error("Scatter X field must be numeric");
+  }
+}
+function evaluateTable(data: DataFrame): WidgetResult {
+  const page = data.page(0, TABLE_PREVIEW_ROWS);
+  const rows = page.rowIds.map((_, i) =>
+    Object.fromEntries(page.columns.map((c) => [c.id, page.values[c.id][i]])),
+  );
+  return {
+    rows,
+    columns: [...data.columns],
+    total: data.length,
+    sampled: false,
+  };
+}
+function evaluateChart(frame: DataFrame, w: Widget): WidgetResult {
+  const prepared = prepareMeasure(frame, w);
+  const { data, total, sampled } = sampleChart(prepared.data, w);
+  const { measure } = prepared;
+  validateBindings(data, w, measure);
+  const d = data.toJSON();
+  const rows = d.rowIds.map((_, i) => ({
+    x: w.x ? (d.values[w.x]?.[i] ?? null) : null,
+    y: measure ? d.values[measure][i] : null,
+  }));
+  return { rows, columns: [...data.columns], total, sampled };
+}
+export function widgetError(error: string): WidgetResult {
+  return { rows: [], columns: [], total: 0, sampled: false, error };
+}
 export function evaluateWidget(
   frame: DataFrame,
   w: Widget,
   widgets: Widget[],
 ): WidgetResult {
   try {
-    if (w.type.includes("filter")) {
-      const c = frame.columns.find((c) => c.id === w.filter?.column);
-      if (!c) throw new Error("Choose a filter column");
-      if (w.type === "range-filter" && c.type !== "number")
-        throw new Error("Range filters require a numeric column");
-      if (w.type === "range-filter")
-        return { rows: [], columns: [c], total: frame.length, sampled: false };
-      const d = frame.select([c.id]).group([c.id], []);
-      if (d.length > 5000)
-        throw new Error(
-          "Filter has more than 5,000 categories. Choose another column.",
-        );
-      const data = d.toJSON();
-      return {
-        rows: data.rowIds.map((_, i) => ({ value: data.values[c.id][i] })),
-        columns: [c],
-        total: d.length,
-        sampled: false,
-      };
-    }
-    let data = filteredFrame(frame, w.datasetId, widgets);
-    let measure = w.y;
-    if (w.type !== "table") {
-      if (w.type !== "kpi" && !w.x) throw new Error("Choose an X field");
-      if (w.aggregate && w.aggregate !== "none") {
-        // Identity and display name are independent; neither reserves a source
-        // column name or ID. Keep the allocated ID as the result binding.
-        const columns = data.columns;
-        measure = "__measure";
-        for (let suffix = 2; columns.some((c) => c.id === measure); suffix++)
-          measure = `__measure:${suffix}`;
-        let label = "Value";
-        for (let suffix = 2; columns.some((c) => c.name === label); suffix++)
-          label = `Value ${suffix}`;
-        data = data.group(w.type === "kpi" ? [] : [w.x!], [
-          {
-            id: measure,
-            name: label,
-            op: w.aggregate,
-            column: w.aggregate === "count" ? undefined : w.y,
-          },
-        ]);
-      } else if (!w.y) throw new Error("Choose a Y field");
-      if (w.type === "kpi" && (!w.aggregate || w.aggregate === "none"))
-        throw new Error("Choose an aggregation for the metric");
-    }
-    const total = data.length;
-    let sampled = false;
-    if (total > 5000 && w.type !== "table") {
-      if (!w.sample)
-        throw new Error(
-          `${total.toLocaleString()} marks exceed the 5,000 limit. Aggregate or enable sampling.`,
-        );
-      data = data.sample(Math.min(5000, w.sample));
-      sampled = true;
-    }
-    const d = data.toJSON();
-    if (w.type !== "table") {
-      if (!data.columns.some((c) => c.id === measure))
-        throw new Error("Unknown Y field");
-      if (w.type !== "kpi" && !data.columns.some((c) => c.id === w.x))
-        throw new Error("Unknown X field");
-      if (data.columns.find((c) => c.id === measure)?.type !== "number")
-        throw new Error("Chart values must be numeric");
-      if (
-        w.type === "scatter" &&
-        data.columns.find((c) => c.id === w.x)?.type !== "number"
-      )
-        throw new Error("Scatter X field must be numeric");
-    }
-    const count = w.type === "table" ? Math.min(data.length, 200) : data.length;
-    const rows = Array.from({ length: count }, (_, i) =>
-      w.type === "table"
-        ? Object.fromEntries(data.columns.map((c) => [c.id, d.values[c.id][i]]))
-        : {
-            x: w.x ? (d.values[w.x]?.[i] ?? null) : null,
-            y: measure ? d.values[measure][i] : null,
-          },
-    );
-    return { rows, columns: [...data.columns], total, sampled };
-  } catch (e) {
-    return {
-      rows: [],
-      columns: [],
-      total: 0,
-      sampled: false,
-      error: (e as Error).message,
-    };
+    if (isFilterWidgetType(w.type)) return evaluateFilter(frame, w);
+    const data = filteredFrame(frame, w.datasetId, widgets);
+    return w.type === "table" ? evaluateTable(data) : evaluateChart(data, w);
+  } catch (error) {
+    return widgetError((error as Error).message);
   }
 }
 
