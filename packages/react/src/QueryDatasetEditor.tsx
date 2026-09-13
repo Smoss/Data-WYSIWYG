@@ -4,8 +4,7 @@ import type { ControlledProps } from "./state.js";
 import {
   createQuerySession,
   QuerySessionContext,
-  useDatabaseSchema,
-  useQueryExecution,
+  useQueryEditorState,
 } from "./queryState.js";
 export { createQuerySession, QuerySessionContext } from "./queryState.js";
 
@@ -80,10 +79,7 @@ function QueryEditor({
   const connection = configurationError
     ? undefined
     : connections.find((c) => c.id === query?.connectionId);
-  const draft = query?.sql ?? "";
-  const [search, setSearch] = useState("");
-  const discovery = useDatabaseSchema(session, connection);
-  const execution = useQueryExecution(session, {
+  const editor = useQueryEditorState(session, {
     value,
     onChange,
     datasetId,
@@ -92,19 +88,16 @@ function QueryEditor({
     executionOptions,
   });
 
-  const schema =
-    discovery.state.status === "success" ? discovery.state.data : undefined;
-  const schemaError =
-    discovery.state.status === "error" ? discovery.state.error : "";
-  const schemaPending = discovery.state.status === "loading";
   const {
-    pending,
+    draft,
+    search,
+    schema: discovery,
     feedback: { error, notice },
-    updateQuery,
-  } = execution;
-  function run() {
-    void execution.run();
-  }
+  } = editor.state;
+  const { pending } = editor;
+  const schema = discovery.status === "success" ? discovery.data : undefined;
+  const schemaError = discovery.status === "error" ? discovery.error : "";
+  const schemaPending = discovery.status === "loading";
   if (!source || !query) return null;
   const changed =
     !query.lastRun ||
@@ -127,13 +120,7 @@ function QueryEditor({
         Connection
         <select
           value={query.connectionId}
-          onChange={(e) =>
-            updateQuery({
-              ...query,
-              sql: draft,
-              connectionId: e.target.value,
-            })
-          }
+          onChange={(e) => editor.selectConnection(e.target.value)}
         >
           {!connection && (
             <option value={query.connectionId}>
@@ -159,12 +146,15 @@ function QueryEditor({
         <aside className="dw-schema" aria-label="Database schema">
           <label>
             Search tables and columns
-            <input value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input
+              value={search}
+              onChange={(e) => editor.setSearch(e.target.value)}
+            />
           </label>
           <button
             type="button"
             disabled={!connection || schemaPending}
-            onClick={discovery.refresh}
+            onClick={editor.refreshSchema}
           >
             Refresh schema
           </button>
@@ -220,14 +210,12 @@ function QueryEditor({
             id={sqlId}
             spellCheck={false}
             value={draft}
-            onChange={(e) => {
-              updateQuery({ ...query, sql: e.target.value });
-            }}
+            onChange={(e) => editor.editDraft(e.target.value)}
           />
           <button
             type="button"
             disabled={!connection || !draft.trim() || pending}
-            onClick={run}
+            onClick={editor.run}
           >
             {pending ? "Running…" : changed ? "Run" : "Refresh"}
           </button>

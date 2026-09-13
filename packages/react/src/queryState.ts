@@ -3,7 +3,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
-  useState,
+  useReducer,
   useSyncExternalStore,
 } from "react";
 import {
@@ -55,57 +55,73 @@ type SchemaState =
   | { status: "success"; data: DatabaseSchema }
   | { status: "error"; error: string };
 
-export function useDatabaseSchema(
-  session: QuerySession,
-  connection?: Connection,
-) {
-  const [state, setState] = useState<SchemaState>({ status: "idle" });
-  const [revision, setRevision] = useState(0);
-  useEffect(() => {
-    let active = true;
-    setState({ status: connection ? "loading" : "idle" });
-    if (!connection) return;
-    const { id, connector } = connection;
-    let entry = session.schemas.get(id);
-    if (!entry || entry.connector !== connector) {
-      entry = {
-        connector,
-        promise: Promise.resolve().then(() => connector.discoverSchema()),
+type EditorState = {
+  draft: string;
+  search: string;
+  schema: SchemaState;
+  schemaRevision: number;
+  feedback: Feedback;
+};
+type EditorAction =
+  | { type: "draftSynced" | "draftChanged" | "queryChanged"; sql: string }
+  | { type: "searchChanged"; search: string }
+  | { type: "schemaRequested"; connected: boolean }
+  | { type: "schemaLoaded"; data: DatabaseSchema }
+  | { type: "schemaFailed"; error: string }
+  | { type: "schemaRefreshRequested" }
+  | { type: "inputsChanged" | "queryStarted" }
+  | { type: "querySucceeded"; notice?: string }
+  | { type: "queryFailed"; error: string };
+function editorReducer(state: EditorState, action: EditorAction): EditorState {
+  switch (action.type) {
+    case "draftSynced":
+      return state.draft === action.sql
+        ? state
+        : { ...state, draft: action.sql };
+    case "draftChanged":
+    case "queryChanged":
+      return { ...state, draft: action.sql, feedback: {} };
+    case "searchChanged":
+      return { ...state, search: action.search };
+    case "schemaRequested":
+      return {
+        ...state,
+        schema: { status: action.connected ? "loading" : "idle" },
       };
-      session.schemas.set(id, entry);
-    }
-    entry.promise.then(
-      (data) => {
-        if (active) setState({ status: "success", data });
-      },
-      (error) => {
-        if (session.schemas.get(id) === entry) session.schemas.delete(id);
-        if (active) setState({ status: "error", error: message(error) });
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [connection?.id, connection?.connector, revision, session]);
-  function refresh() {
-    if (connection) session.schemas.delete(connection.id);
-    setRevision((n) => n + 1);
+    case "schemaLoaded":
+      return { ...state, schema: { status: "success", data: action.data } };
+    case "schemaFailed":
+      return { ...state, schema: { status: "error", error: action.error } };
+    case "schemaRefreshRequested":
+      return {
+        ...state,
+        schema: { status: "loading" },
+        schemaRevision: state.schemaRevision + 1,
+      };
+    case "inputsChanged":
+    case "queryStarted":
+      return state.feedback.error || state.feedback.notice
+        ? { ...state, feedback: {} }
+        : state;
+    case "querySucceeded":
+      return { ...state, feedback: { notice: action.notice } };
+    case "queryFailed":
+      return { ...state, feedback: { error: action.error } };
   }
-  return { state, refresh };
 }
 
 type Source = Extract<Dataset, { kind: "source" }>;
 type Feedback = { error?: string; notice?: string };
-type ExecutionInputs = Pick<
+type EditorInputs = Pick<
   QueryDatasetEditorProps,
   "value" | "onChange" | "datasetId" | "executionOptions"
 > & {
   source?: Source;
   connection?: Connection;
 };
-export function useQueryExecution(
+export function useQueryEditorState(
   session: QuerySession,
-  inputs: ExecutionInputs,
+  inputs: EditorInputs,
 ) {
   const generation = useQueryGeneration(session);
   const pending = useSyncExternalStore(
@@ -113,7 +129,13 @@ export function useQueryExecution(
     () => session.active.has(inputs.datasetId),
     () => false,
   );
-  const [feedback, setFeedback] = useState<Feedback>({});
+  const [state, dispatch] = useReducer(editorReducer, {
+    draft: inputs.source?.query?.sql ?? "",
+    search: "",
+    schema: { status: "idle" },
+    schemaRevision: 0,
+    feedback: {},
+  });
   const request = useRef({ mounted: false, token: 0, generation, inputs });
   useLayoutEffect(() => {
     const current = request.current;
@@ -125,7 +147,7 @@ export function useQueryExecution(
       current.generation !== generation
     ) {
       current.token++;
-      setFeedback((value) => (value.error || value.notice ? {} : value));
+      dispatch({ type: "inputsChanged" });
     }
     current.inputs = inputs;
     current.generation = generation;
@@ -138,9 +160,63 @@ export function useQueryExecution(
     };
   }, []);
 
-  function invalidate() {
-    request.current.token++;
-    setFeedback({});
+  useLayoutEffect(() => {
+    dispatch({ type: "draftSynced", sql: inputs.source?.query?.sql ?? "" });
+  }, [inputs.source?.query, generation]);
+  useEffect(() => {
+    let active = true;
+    const connection = inputs.connection;
+    dispatch({ type: "schemaRequested", connected: !!connection });
+    if (!connection) return;
+    const { id, connector } = connection;
+    let entry = session.schemas.get(id);
+    if (!entry || entry.connector !== connector) {
+      entry = {
+        connector,
+        promise: Promise.resolve().then(() => connector.discoverSchema()),
+      };
+      session.schemas.set(id, entry);
+    }
+    entry.promise.then(
+      (data) => {
+        if (active) dispatch({ type: "schemaLoaded", data });
+      },
+      (error) => {
+        if (session.schemas.get(id) === entry) session.schemas.delete(id);
+        if (active) dispatch({ type: "schemaFailed", error: message(error) });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [
+    inputs.connection?.id,
+    inputs.connection?.connector,
+    state.schemaRevision,
+    session,
+  ]);
+
+  function setSearch(search: string) {
+    dispatch({ type: "searchChanged", search });
+  }
+  function refreshSchema() {
+    const connection = request.current.inputs.connection;
+    if (!connection) return;
+    session.schemas.delete(connection.id);
+    dispatch({ type: "schemaRefreshRequested" });
+  }
+  function editDraft(sql: string) {
+    const query = request.current.inputs.source?.query;
+    if (query) updateQuery({ ...query, sql });
+  }
+  function saveDraft() {
+    const query = request.current.inputs.source?.query;
+    if (query && state.draft !== query.sql)
+      updateQuery({ ...query, sql: state.draft });
+  }
+  function selectConnection(connectionId: string) {
+    const query = request.current.inputs.source?.query;
+    if (query) updateQuery({ ...query, sql: state.draft, connectionId });
   }
   function emit(next: DashboardDocument) {
     const current = request.current;
@@ -156,7 +232,8 @@ export function useQueryExecution(
   function updateQuery(query: DatasetQuery) {
     const current = request.current.inputs;
     if (!current.source) return;
-    invalidate();
+    request.current.token++;
+    dispatch({ type: "queryChanged", sql: query.sql });
     emit({
       ...current.value,
       datasets: current.value.datasets.map((d) =>
@@ -165,6 +242,7 @@ export function useQueryExecution(
     });
   }
   async function run() {
+    saveDraft();
     const current = request.current.inputs;
     const { source, connection, datasetId } = current;
     const executed = source?.query;
@@ -174,7 +252,7 @@ export function useQueryExecution(
     const startedGeneration = session.generation;
     session.active.add(datasetId);
     session.notify();
-    setFeedback({});
+    dispatch({ type: "queryStarted" });
     const valid = () =>
       request.current.mounted &&
       request.current.token === token &&
@@ -216,19 +294,27 @@ export function useQueryExecution(
             : d,
         ),
       });
-      setFeedback(
-        changed.length
-          ? {
-              notice: `Output schema changed: ${changed.map((c) => c.name).join(", ")}. Check dependent transformations and widgets.`,
-            }
-          : {},
-      );
+      dispatch({
+        type: "querySucceeded",
+        notice: changed.length
+          ? `Output schema changed: ${changed.map((c) => c.name).join(", ")}. Check dependent transformations and widgets.`
+          : undefined,
+      });
     } catch (error) {
-      if (valid()) setFeedback({ error: message(error) });
+      if (valid()) dispatch({ type: "queryFailed", error: message(error) });
     } finally {
       session.active.delete(datasetId);
       session.notify();
     }
   }
-  return { pending, feedback, invalidate, updateQuery, run };
+  return {
+    state,
+    pending,
+    editDraft,
+    saveDraft,
+    selectConnection,
+    setSearch,
+    refreshSchema,
+    run,
+  };
 }
