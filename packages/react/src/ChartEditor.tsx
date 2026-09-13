@@ -1,3 +1,4 @@
+import { dataTypes, binaryOps, functionNames, functionDefinitions, aggregateOps, aggregateDefinitions, joinModes, stepKinds } from "@data-wysiwyg/data";
 import type { DatasetInfo } from "@data-wysiwyg/worker";
 import type { Widget, WidgetType } from "@data-wysiwyg/document";
 import { useEngine, type ControlledProps } from "./state.js";

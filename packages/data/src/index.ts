@@ -1,4 +1,5 @@
-export type DataType = "string" | "number" | "boolean" | "datetime";
+import { dataTypes, aggregateDefinitions, DEFAULT_MAX_ROWS, type DataType, type BinaryOp, type FunctionName, type AggregateOp, type JoinMode, type ImportFormat } from "./definitions.js";
+export * from "./definitions.js";
 export type Cell = string | number | boolean | null;
 export interface Column {
   id: string;
@@ -10,21 +11,19 @@ export interface TableData {
   values: Record<string, Cell[]>;
   rowIds: string[];
 }
-export type BinaryOp =
-  "+" | "-" | "*" | "/" | "==" | "!=" | ">" | ">=" | "<" | "<=" | "and" | "or";
 export type Expression =
   | { kind: "column"; column: string }
   | { kind: "literal"; value: Cell }
   | { kind: "binary"; op: BinaryOp; left: Expression; right: Expression }
   | {
       kind: "call";
-      fn: "lower" | "upper" | "length" | "contains" | "not" | "isNull";
+      fn: FunctionName;
       args: Expression[];
     };
 export interface Aggregate {
   id: string;
   name: string;
-  op: "count" | "sum" | "mean" | "min" | "max";
+  op: AggregateOp;
   column?: string;
 }
 export type Step = { id: string } & (
@@ -38,7 +37,7 @@ export type Step = { id: string } & (
       datasetId: string;
       left: string;
       right: string;
-      how: "inner" | "left";
+      how: JoinMode;
     }
 );
 export const col = (column: string): Expression => ({ kind: "column", column });
@@ -49,9 +48,9 @@ export const binary = (
   right: Expression,
 ): Expression => ({ kind: "binary", op, left, right });
 export const uid = (): string => globalThis.crypto.randomUUID();
-const types: DataType[] = ["string", "number", "boolean", "datetime"];
+
 export function convert(value: unknown, type: DataType): Cell {
-  if (!types.includes(type)) throw new Error(`Unknown column type: ${type}`);
+  if (!dataTypes.includes(type)) throw new Error(`Unknown column type: ${type}`);
   if (
     value === undefined ||
     value === null ||
@@ -201,7 +200,7 @@ export class DataFrame {
         throw new Error(`Duplicate or empty column ID: ${c.id}`);
       ids.add(c.id);
       if (
-        !types.includes(c.type) ||
+        !dataTypes.includes(c.type) ||
         !Object.hasOwn(data.values, c.id) ||
         data.values[c.id].length !== data.rowIds.length
       )
@@ -410,15 +409,15 @@ export class DataFrame {
   group(
     keys: string[],
     aggregates: Aggregate[],
-    maxRows = 1_000_000,
+    maxRows = DEFAULT_MAX_ROWS,
   ): DataFrame {
     const outColumns = groupColumns(this.columns, keys, aggregates);
     aggregates.forEach((a) => {
-      if (a.op !== "count" && !a.column)
+      if (aggregateDefinitions[a.op].requiresColumn && !a.column)
         throw new Error(`${a.op} requires a column`);
       if (a.column) {
         const c = this.require(a.column);
-        if (["sum", "mean"].includes(a.op) && c.type !== "number")
+        if (aggregateDefinitions[a.op].numericInput && c.type !== "number")
           throw new Error(`${a.op} requires a numeric column`);
       }
     });
@@ -470,8 +469,8 @@ export class DataFrame {
     other: DataFrame,
     left: string,
     right: string,
-    how: "inner" | "left" = "inner",
-    maxRows = 1_000_000,
+    how: JoinMode = "inner",
+    maxRows = DEFAULT_MAX_ROWS,
     namespace = "right",
   ): DataFrame {
     if (this.require(left).type !== other.require(right).type)
@@ -591,7 +590,7 @@ export const parseCSV = (text: string): Record<string, string>[] =>
   parseCSVTable(text).records;
 export function importData(
   text: string,
-  format: "csv" | "json",
+  format: ImportFormat,
   overrides: Record<string, DataType> = {},
 ): DataFrame {
   const parsed = format === "csv" ? parseCSVTable(text) : undefined;
@@ -668,7 +667,7 @@ function groupColumns(
       id: a.id,
       name: a.name,
       type:
-        (a.op === "min" || a.op === "max") && a.column
+        aggregateDefinitions[a.op].outputType === "input" && a.column
           ? selectColumns(columns, [a.column])[0].type
           : "number",
     })),

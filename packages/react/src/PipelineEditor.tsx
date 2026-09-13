@@ -1,3 +1,4 @@
+import { dataTypes, binaryOps, functionNames, functionDefinitions, aggregateOps, aggregateDefinitions, joinModes, stepKinds } from "@data-wysiwyg/data";
 import { useMemo } from "react";
 import {
   uid,
@@ -166,20 +167,7 @@ export function ExpressionEditor({
                 onChange({ ...value, op: e.target.value as BinaryOp })
               }
             >
-              {[
-                "+",
-                "-",
-                "*",
-                "/",
-                "==",
-                "!=",
-                ">",
-                ">=",
-                "<",
-                "<=",
-                "and",
-                "or",
-              ].map((op) => (
+              {binaryOps.map((op) => (
                 <option key={op}>{op}</option>
               ))}
             </select>
@@ -215,13 +203,13 @@ export function ExpressionEditor({
                   ...value,
                   fn,
                   args:
-                    fn === "contains"
+                    functionDefinitions[fn].arity === 2
                       ? [value.args[0] ?? lit(""), lit("")]
                       : [value.args[0] ?? lit("")],
                 });
               }}
             >
-              {["lower", "upper", "length", "contains", "not", "isNull"].map(
+              {functionNames.map(
                 (fn) => (
                   <option key={fn}>{fn}</option>
                 ),
@@ -494,7 +482,7 @@ export function PipelineEditor({
                       })
                     }
                   >
-                    {["number", "string", "boolean", "datetime"].map((t) => (
+                    {dataTypes.map((t) => (
                       <option key={t}>{t}</option>
                     ))}
                   </select>
@@ -559,14 +547,14 @@ export function PipelineEditor({
                           })
                         }
                       >
-                        {["count", "sum", "mean", "min", "max"].map((op) => (
+                        {aggregateOps.map((op) => (
                           <option key={op}>{op}</option>
                         ))}
                       </select>
                     </label>
                     <ColumnSelect
                       label="Aggregate column"
-                      optional={a.op === "count"}
+                      optional={!aggregateDefinitions[a.op].requiresColumn}
                       columns={cs}
                       value={a.column}
                       onChange={(column) =>
@@ -665,7 +653,7 @@ export function PipelineEditor({
           }}
         >
           <option value="">Choose a step…</option>
-          {["select", "filter", "sort", "derive", "group", "join"].map((k) => (
+          {stepKinds.map((k) => (
             <option key={k}>{k}</option>
           ))}
         </select>

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  dataTypes, binaryOps, functionNames, aggregateOps, joinModes, DEFAULT_MAX_ROWS,
   DataFrame,
   convert,
   binary,
@@ -83,7 +84,7 @@ const cell = z.union([z.string(), z.number().finite(), z.boolean(), z.null()]);
 const column = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  type: z.enum(["string", "number", "boolean", "datetime"]),
+  type: z.enum(dataTypes),
 });
 const expression: z.ZodType<Expression> = z.lazy(() =>
   z.discriminatedUnion("kind", [
@@ -91,26 +92,13 @@ const expression: z.ZodType<Expression> = z.lazy(() =>
     z.object({ kind: z.literal("literal"), value: cell }),
     z.object({
       kind: z.literal("binary"),
-      op: z.enum([
-        "+",
-        "-",
-        "*",
-        "/",
-        "==",
-        "!=",
-        ">",
-        ">=",
-        "<",
-        "<=",
-        "and",
-        "or",
-      ]),
+      op: z.enum(binaryOps),
       left: expression,
       right: expression,
     }),
     z.object({
       kind: z.literal("call"),
-      fn: z.enum(["lower", "upper", "length", "contains", "not", "isNull"]),
+      fn: z.enum(functionNames),
       args: z.array(expression).max(2),
     }),
   ]),
@@ -137,7 +125,7 @@ const step = z.discriminatedUnion("kind", [
       z.object({
         id: z.string(),
         name: z.string(),
-        op: z.enum(["count", "sum", "mean", "min", "max"]),
+        op: z.enum(aggregateOps),
         column: z.string().optional(),
       }),
     ),
@@ -148,7 +136,7 @@ const step = z.discriminatedUnion("kind", [
     datasetId: z.string(),
     left: z.string(),
     right: z.string(),
-    how: z.enum(["inner", "left"]),
+    how: z.enum(joinModes),
   }),
 ]);
 const table = z.object({
@@ -240,7 +228,7 @@ export function applyStep(
   resolve: (id: string) => DataFrame,
   options: ExecutionOptions = {},
 ): DataFrame {
-  const max = options.maxRows ?? 1_000_000;
+  const max = options.maxRows ?? DEFAULT_MAX_ROWS;
   switch (step.kind) {
     case "select":
       return frame.select(step.columns);
@@ -291,8 +279,8 @@ export function executeDocument(
           }
         }
       }
-      if (f.length > (options.maxRows ?? 1_000_000))
-        throw new Error(`Output exceeds ${options.maxRows ?? 1_000_000} rows`);
+      if (f.length > (options.maxRows ?? DEFAULT_MAX_ROWS))
+        throw new Error(`Output exceeds ${options.maxRows ?? DEFAULT_MAX_ROWS} rows`);
       frames.set(id, f);
       return f;
     } finally {

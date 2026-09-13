@@ -1,3 +1,4 @@
+import { DEFAULT_MAX_ROWS, type ImportFormat } from "@data-wysiwyg/data";
 import type { DataType, TableData } from "@data-wysiwyg/data";
 import type {
   DashboardDocument,
@@ -113,7 +114,7 @@ export class EngineClient {
     options?: ExecutionOptions,
   ): Promise<ExecutionResult> {
     const execution = ++this.execution;
-    const maxRows = options?.maxRows ?? 1_000_000;
+    const maxRows = options?.maxRows ?? DEFAULT_MAX_ROWS;
     const query = widgetQuery(document.widgets);
     const prepared = this.prepared;
     if (
@@ -156,7 +157,7 @@ export class EngineClient {
   }
   import(
     text: string,
-    format: "csv" | "json",
+    format: ImportFormat,
     overrides?: Record<string, DataType>,
   ): Promise<TableData> {
     this.cancel();

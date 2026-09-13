@@ -1,3 +1,4 @@
+import { type ImportFormat } from "@data-wysiwyg/data";
 import type { DataType, TableData, Column } from "@data-wysiwyg/data";
 import type {
   DashboardDocument,
@@ -20,7 +21,7 @@ export type Request = { id: number } & (
   | {
       kind: "import";
       text: string;
-      format: "csv" | "json";
+      format: ImportFormat;
       overrides?: Record<string, DataType>;
     }
   | { kind: "page"; datasetId: string; offset: number; limit: number }

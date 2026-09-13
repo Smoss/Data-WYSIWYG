@@ -1,3 +1,5 @@
+import { dataTypes, binaryOps, functionNames, functionDefinitions, aggregateOps, aggregateDefinitions, joinModes, stepKinds } from "@data-wysiwyg/data";
+import { type ImportFormat } from "@data-wysiwyg/data";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { type DataType, type TableData } from "@data-wysiwyg/data";
 import { createSource } from "@data-wysiwyg/document";
@@ -29,7 +31,7 @@ export function FileUpload({
   const [file, setFile] = useState<{
     name: string;
     text: string;
-    format: "csv" | "json";
+    format: ImportFormat;
   }>();
   const [preview, setPreview] = useState<TableData>();
   const [overrides, setOverrides] = useState<Record<string, DataType>>({});
@@ -93,7 +95,7 @@ export function FileUpload({
             const newFile = {
               name: f.name,
               text,
-              format: ext as "csv" | "json",
+              format: ext as ImportFormat,
             };
             setOverrides({});
             setPreview(undefined);
@@ -182,7 +184,7 @@ export function FileUpload({
                                 void parse(file, o);
                               }}
                             >
-                              {["string", "number", "boolean", "datetime"].map(
+                              {dataTypes.map(
                                 (t) => (
                                   <option key={t}>{t}</option>
                                 ),
