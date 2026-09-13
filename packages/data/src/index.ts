@@ -147,6 +147,7 @@ export class DataFrame {
               } catch (e) {
                 throw new Error(
                   `Row ${i + 1}, ${c.name}: ${(e as Error).message}`,
+                  { cause: e },
                 );
               }
             }),
@@ -185,7 +186,9 @@ export class DataFrame {
               c.type,
             );
           } catch (e) {
-            throw new Error(`Row ${i + 1}, ${c.name}: ${(e as Error).message}`);
+            throw new Error(`Row ${i + 1}, ${c.name}: ${(e as Error).message}`, {
+              cause: e,
+            });
           }
         }),
       ]),

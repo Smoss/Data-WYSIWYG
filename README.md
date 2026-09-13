@@ -18,6 +18,7 @@ pnpm dev
 The example starts at http://127.0.0.1:5173 with an editable U.S. GDP chart for 1929–2025. The bundled annual nominal GDP snapshot comes from [BEA via FRED (GDPA)](https://fred.stlouisfed.org/series/GDPA), updated April 9, 2026; billions are converted to trillions of current U.S. dollars for display. Use the year-range widget to explore a period, select the chart to customize it, or edit values in Datasets. **Load U.S. GDP** restores the snapshot. Use **Load example** for the revenue demo or upload a CSV/JSON file. Saving is explicit: **Save** sends the dashboard to the local SQLite example server. **Export document** creates a portable JSON file.
 
 ```sh
+pnpm lint
 pnpm typecheck
 pnpm test
 pnpm build
@@ -25,6 +26,17 @@ pnpm exec playwright install chromium
 pnpm test:browser
 pnpm benchmark
 ```
+
+GitHub Actions runs on pull requests and pushes to `main`, with a manual run option.
+The CI workflow uses Node.js 24 and the pnpm version pinned in `package.json`.
+One job runs ESLint, typechecking, and the unit/integration tests; a separate job
+builds the workspace and runs Chromium browser tests against the preview server
+and an in-memory SQLite database. Failed browser runs retain an HTML report and
+traces as the `playwright-results` artifact for seven days.
+
+`pnpm lint` checks JavaScript and TypeScript with ESLint and typescript-eslint's
+recommended rules. Generated builds and test reports are excluded. Run
+`pnpm lint --fix` to apply available automatic fixes.
 
 ## Embed the complete editor
 
