@@ -1,6 +1,6 @@
 import { useQueryExecution } from "./useQueryExecution.js";
 export { useQueryGeneration } from "./useQueryExecution.js";
-import type { NormalizedSQLConnection } from "./connections.js";
+import type { SQLConnection } from "./connections.js";
 import { createContext, useEffect, useLayoutEffect, useReducer } from "react";
 import {
   DataFrame,
@@ -97,7 +97,7 @@ type EditorInputs = Pick<
   "value" | "onChange" | "datasetId" | "executionOptions"
 > & {
   source?: Source;
-  connection?: NormalizedSQLConnection;
+  connection?: SQLConnection;
 };
 export function useQueryEditorState(
   session: QuerySession,
@@ -187,7 +187,7 @@ export function useQueryEditorState(
         (d): d is Source =>
           d.id === inputs.datasetId &&
           d.kind === "source" &&
-          (d.query?.kind === undefined || d.query.kind === "sql"),
+          d.query?.kind === "sql",
       ),
     };
     request.current.onChange(next);
@@ -237,6 +237,7 @@ export function useQueryEditorState(
                 query: {
                   ...executed,
                   lastRun: {
+                    kind: "sql",
                     connectionId: executed.connectionId,
                     sql: executed.sql,
                     completedAt: new Date().toISOString(),

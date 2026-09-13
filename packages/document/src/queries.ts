@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const sqlDefinitionSchema = z.object({
-  kind: z.literal("sql").optional(),
+  kind: z.literal("sql"),
   connectionId: z.string(),
   sql: z.string(),
 });
@@ -33,8 +33,6 @@ export type SQLDatasetQuery = z.infer<typeof sqlDefinitionSchema> & {
   lastRun?: z.infer<typeof sqlRunSchema>;
 };
 export type GraphQLDatasetQuery = z.infer<typeof graphqlDefinitionSchema> & {
-  /** SQL is never present; retained in the union for source compatibility. */
-  sql?: never;
-  lastRun?: z.infer<typeof graphqlRunSchema> & { sql?: never };
+  lastRun?: z.infer<typeof graphqlRunSchema>;
 };
 export type DatasetQuery = SQLDatasetQuery | GraphQLDatasetQuery;

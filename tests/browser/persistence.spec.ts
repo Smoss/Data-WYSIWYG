@@ -30,10 +30,13 @@ test("saves six collections, reopens snapshots offline, and preserves edited SQL
   const url = response.url();
   await expect(panel.getByRole("status")).toHaveText("Saved");
   const stored: DashboardRecords = await (await page.request.get(url)).json();
-  expect(stored.connectorUsages[0].sql).toBe("SELECT draft FROM demo.sales");
+  expect(stored.connectorUsages[0]).toMatchObject({
+    kind: "sql",
+    sql: "SELECT draft FROM demo.sales",
+  });
   expect(
-    stored.snapshots.find((s) => s.connectorUsageId)?.lastRun?.sql,
-  ).toBe("SELECT * FROM demo.sales");
+    stored.snapshots.find((s) => s.connectorUsageId)?.lastRun,
+  ).toMatchObject({ kind: "sql", sql: "SELECT * FROM demo.sales" });
   expect(stored.charts.length).toBeGreaterThan(0);
   expect(stored.items.length).toBeGreaterThan(stored.charts.length);
   await page.reload();
@@ -103,6 +106,8 @@ test("handles failed loads and saves, in-flight edits, Save As and discard confi
   await panel.getByRole("button", { name: "Save As", exact: true }).click();
   await expect(panel.getByRole("status")).toHaveText("Saved");
   expect(
-    await panel.getByRole("combobox", { name: "Saved dashboards", exact: true }).inputValue(),
+    await panel
+      .getByRole("combobox", { name: "Saved dashboards", exact: true })
+      .inputValue(),
   ).not.toBe(originalId);
 });

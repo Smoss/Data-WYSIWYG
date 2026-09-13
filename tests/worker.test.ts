@@ -89,7 +89,11 @@ it("reuses frames for presentation and widget queries while keeping pages availa
     ...styled,
     datasets: styled.datasets.map((ds) => ({
       ...ds,
-      query: { connectionId: "db", sql: "SELECT x FROM source" },
+      query: {
+        kind: "sql" as const,
+        connectionId: "db",
+        sql: "SELECT x FROM source",
+      },
     })),
   };
   expect(await client.execute(queryDraft)).toBe(output);

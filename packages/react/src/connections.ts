@@ -1,8 +1,7 @@
 import type { Connector, GraphQLConnector } from "@data-wysiwyg/data";
 
-/** Omitted kind is accepted for compatibility with existing SQL hosts. */
 export interface SQLConnection {
-  kind?: "sql";
+  kind: "sql";
   id: string;
   name: string;
   connector: Connector;
@@ -14,7 +13,6 @@ export interface GraphQLConnection {
   connector: GraphQLConnector;
 }
 export type Connection = SQLConnection | GraphQLConnection;
-export type NormalizedSQLConnection = SQLConnection & { kind: "sql" };
 
 export function connectionError(connections: readonly Connection[]) {
   const ids = new Set<string>();
@@ -25,15 +23,14 @@ export function connectionError(connections: readonly Connection[]) {
   }
 }
 
-/** Normalize the public host input before passing connections to typed editors. */
-export function normalizeConnections(connections: readonly Connection[]) {
-  const sql: NormalizedSQLConnection[] = [];
+/** Group host connections for the typed editors without changing them. */
+export function groupConnections(connections: readonly Connection[]) {
+  const sql: SQLConnection[] = [];
   const graphql: GraphQLConnection[] = [];
   for (const connection of connections) {
     switch (connection.kind) {
-      case undefined:
       case "sql":
-        sql.push({ ...connection, kind: "sql" });
+        sql.push(connection);
         break;
       case "graphql":
         graphql.push(connection);

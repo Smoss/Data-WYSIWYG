@@ -3,9 +3,9 @@ import type { TransformationOptions } from "@data-wysiwyg/worker";
 import { GraphQLDatasetEditor } from "./GraphQLDatasetEditor.js";
 import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import {
-  normalizeConnections,
+  groupConnections,
   type Connection,
-  type NormalizedSQLConnection,
+  type SQLConnection,
 } from "./connections.js";
 import type { ControlledProps } from "./state.js";
 import {
@@ -52,7 +52,7 @@ export function QueryDatasetEditor(props: QueryDatasetEditorProps) {
     reconcileGraphQLCache(session, props.value, props.connections);
   });
   const dataset = props.value.datasets.find((d) => d.id === props.datasetId);
-  const connections = normalizeConnections(props.connections);
+  const connections = groupConnections(props.connections);
   const expected = useRef(props.value);
   useLayoutEffect(() => {
     if (expected.current !== props.value) {
@@ -69,22 +69,35 @@ export function QueryDatasetEditor(props: QueryDatasetEditorProps) {
       props.onChange(next);
     },
   };
+  function renderEditor() {
+    if (dataset?.kind !== "source" || !dataset.query) return null;
+    const kind = dataset.query.kind;
+    switch (kind) {
+      case "sql":
+        return (
+          <QueryEditor
+            key={props.datasetId}
+            {...editorProps}
+            connections={connections.sql}
+          />
+        );
+      case "graphql":
+        return (
+          <GraphQLDatasetEditor
+            key={props.datasetId}
+            {...editorProps}
+            connections={connections.graphql}
+          />
+        );
+      default: {
+        const unsupported: never = kind;
+        throw new Error(`Unsupported query kind: ${unsupported}`);
+      }
+    }
+  }
   return (
-    <QuerySessionContext.Provider value={sharedSession ?? localSession}>
-      {dataset?.kind === "source" && dataset.query?.kind === "graphql" ? (
-        <GraphQLDatasetEditor
-          key={props.datasetId}
-          {...editorProps}
-          connections={connections.graphql}
-        />
-      ) : dataset?.kind === "source" &&
-        (dataset.query?.kind === undefined || dataset.query.kind === "sql") ? (
-        <QueryEditor
-          key={props.datasetId}
-          {...editorProps}
-          connections={connections.sql}
-        />
-      ) : null}
+    <QuerySessionContext.Provider value={session}>
+      {renderEditor()}
     </QuerySessionContext.Provider>
   );
 }
@@ -97,13 +110,12 @@ function QueryEditor({
   executionOptions,
   configurationError,
   className = "",
-}: TypedQueryEditorProps<NormalizedSQLConnection>) {
+}: TypedQueryEditorProps<SQLConnection>) {
   const session = useContext(QuerySessionContext)!;
   const sqlId = useId();
   const dataset = value.datasets.find((d) => d.id === datasetId);
   const source =
-    dataset?.kind === "source" &&
-    (dataset.query?.kind === undefined || dataset.query.kind === "sql")
+    dataset?.kind === "source" && dataset.query?.kind === "sql"
       ? (dataset as typeof dataset & { query?: SQLDatasetQuery })
       : undefined;
   const query = source?.query;

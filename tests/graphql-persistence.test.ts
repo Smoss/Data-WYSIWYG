@@ -56,6 +56,7 @@ it("loads a never-run usage without a snapshot and rejects mismatched provenance
     name: "gql",
   });
   records.snapshots[0].lastRun = {
+    kind: "sql",
     connectionId: "sql",
     sql: "select 1",
     completedAt: "2026-09-13T12:00:00.000Z",

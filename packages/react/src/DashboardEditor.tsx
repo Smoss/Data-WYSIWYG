@@ -1,4 +1,4 @@
-import { normalizeConnections } from "./connections.js";
+import { groupConnections } from "./connections.js";
 import { reconcileGraphQLCache } from "./queryState.js";
 import { GRAPHQL_STARTER } from "./graphql.js";
 import { widgetTypes, isFilterWidgetType } from "@data-wysiwyg/document";
@@ -7,6 +7,8 @@ import { uid } from "@data-wysiwyg/data";
 import {
   createWidget,
   type DashboardDocument,
+  type Dataset,
+  type DatasetQuery,
   type ExecutionOptions,
   type WidgetType,
 } from "@data-wysiwyg/document";
@@ -30,6 +32,30 @@ import {
   type Connection,
 } from "./QueryDatasetEditor.js";
 import { DashboardCanvas } from "./Canvas.js";
+function datasetLabel(dataset: Dataset): string {
+  switch (dataset.kind) {
+    case "derived":
+      return "↳";
+    case "source": {
+      if (!dataset.query) return "▦";
+      const kind = dataset.query.kind;
+      switch (kind) {
+        case "sql":
+          return "SQL";
+        case "graphql":
+          return "GQL";
+        default: {
+          const unsupported: never = kind;
+          throw new Error(`Unsupported query kind: ${unsupported}`);
+        }
+      }
+    }
+    default: {
+      const unsupported: never = dataset;
+      throw new Error(`Unsupported dataset: ${String(unsupported)}`);
+    }
+  }
+}
 export interface DashboardEditorProps extends ControlledProps {
   transformationOptions?: TransformationOptions;
   connections?: readonly Connection[];
@@ -65,7 +91,7 @@ export function DashboardEditor({
   useLayoutEffect(() => {
     reconcileGraphQLCache(querySession, value, connections);
   });
-  const availableConnections = normalizeConnections(connections);
+  const availableConnections = groupConnections(connections);
   const configError = availableConnections.error;
   const [tab, setTab] = useState<"dashboard" | "data">("dashboard"),
     [datasetId, setDatasetId] = useState(""),
@@ -96,9 +122,31 @@ export function DashboardEditor({
     setSelected(w.id);
     setTab("dashboard");
   }
-  function addQueryDataset(kind: "sql" | "graphql") {
+  function addQueryDataset(kind: Connection["kind"]) {
     const connection = availableConnections[kind][0];
     if (!connection) return;
+    let name: string;
+    let query: DatasetQuery;
+    switch (kind) {
+      case "sql":
+        name = "Database query";
+        query = { kind: "sql", connectionId: connection.id, sql: "" };
+        break;
+      case "graphql":
+        name = "GraphQL query";
+        query = {
+          kind: "graphql",
+          connectionId: connection.id,
+          query: "query { sales { id region revenue } }",
+          variables: "{}",
+          transformation: GRAPHQL_STARTER,
+        };
+        break;
+      default: {
+        const unsupported: never = kind;
+        throw new Error(`Unsupported query kind: ${unsupported}`);
+      }
+    }
     const id = uid();
     commit({
       ...value,
@@ -106,19 +154,10 @@ export function DashboardEditor({
         ...value.datasets,
         {
           id,
-          name: kind === "graphql" ? "GraphQL query" : "Database query",
+          name,
           kind: "source",
           data: { columns: [], values: {}, rowIds: [] },
-          query:
-            kind === "graphql"
-              ? {
-                  kind: "graphql",
-                  connectionId: connection.id,
-                  query: "query { sales { id region revenue } }",
-                  variables: "{}",
-                  transformation: GRAPHQL_STARTER,
-                }
-              : { kind: "sql", connectionId: connection.id, sql: "" },
+          query,
         },
       ],
     });
@@ -264,14 +303,7 @@ export function DashboardEditor({
                 }}
               >
                 <span>
-                  {d.kind === "source"
-                    ? d.query
-                      ? d.query.kind === "graphql"
-                        ? "GQL"
-                        : "SQL"
-                      : "▦"
-                    : "↳"}{" "}
-                  {d.name}
+                  {datasetLabel(d)} {d.name}
                 </span>
                 <small>
                   {engine.result?.datasets[d.id]?.length.toLocaleString() ??

@@ -57,7 +57,7 @@ export type ConnectorUsageRecord = {
   dashboardId: string;
   datasetId: string;
 } & (
-  | Omit<Extract<DatasetQuery, { kind?: "sql" }>, "lastRun">
+  | Omit<Extract<DatasetQuery, { kind: "sql" }>, "lastRun">
   | Omit<Extract<DatasetQuery, { kind: "graphql" }>, "lastRun">
 );
 export interface DashboardRecords {
@@ -287,8 +287,7 @@ export function validateDashboardRecords(input: unknown): DashboardRecords {
     const usage = r.connectorUsages.find((u) => u.datasetId === s.datasetId);
     if (
       s.connectorUsageId !== (usage ? usage.datasetId : undefined) ||
-      (s.lastRun &&
-        (!usage || (s.lastRun.kind ?? "sql") !== (usage.kind ?? "sql")))
+      (s.lastRun && (!usage || s.lastRun.kind !== usage.kind))
     )
       throw new Error("Invalid snapshot connector usage reference");
   }

@@ -80,6 +80,6 @@ export const demoConnections: readonly Connection[] = [
     name: "Demo GraphQL (fixture)",
     connector: graphqlConnector,
   },
-  { id: "demo", name: "Demo connector (fixture)", connector },
+  { kind: "sql", id: "demo", name: "Demo connector (fixture)", connector },
   catalogConnection,
 ];

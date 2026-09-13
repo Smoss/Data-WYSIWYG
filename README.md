@@ -190,7 +190,7 @@ const connector: Connector = {
   discoverSchema: discoverDatabase,
 };
 const connections: readonly Connection[] = [
-  { id: "analytics", name: "Analytics database", connector },
+  { kind: "sql", id: "analytics", name: "Analytics database", connector },
 ];
 
 // Inside your existing controlled editor host:
@@ -223,7 +223,7 @@ const schema: DatabaseSchema = {
 
 The schema browser groups by catalog/schema, searches table and column names, and displays types, nullability, and descriptions. Discovery is cached per connection ID and connector instance for the editor session; **Refresh schema** reloads it. Discovery failures do not prevent manually entered SQL from running. Browsing does not query rows or generate SQL.
 
-A query dataset is an ordinary source dataset with optional `query: DatasetQuery` metadata (exported from the document package). Metadata stores draft `connectionId` and `sql`, plus optional `lastRun: { connectionId, sql, completedAt }`. SQL edits commit immediately to the controlled document; successful runs atomically update the snapshot and last-run metadata. Exported version-1 documents include both, so they reopen without a connector. Old documents load in the updated library; older library releases do not preserve query metadata. No automatic execution occurs on load, undo, redo, discovery, or dashboard interaction.
+A query dataset is an ordinary source dataset with optional `query: DatasetQuery` metadata (exported from the document package). SQL metadata requires `kind: "sql"` and stores draft `connectionId` and `sql`, plus optional `lastRun: { kind: "sql", connectionId, sql, completedAt }`. SQL edits commit immediately to the controlled document; successful runs atomically update the snapshot and last-run metadata. Exported version-1 documents include both, so they reopen without a connector. No automatic execution occurs on load, undo, redo, discovery, or dashboard interaction.
 
 Query results are read-only in both the dataset grid and `editSourceCell`. Create a derived dataset to transform them locally. Refresh preserves the dataset ID and compatible column bindings, and reports removed or type-changed output columns for repair. A failed run keeps the previous result. Empty successful results keep their columns and differ from an unrun draft. Missing connections disable execution while leaving snapshots usable. `DashboardViewer` needs no connectors.
 
@@ -361,11 +361,10 @@ so the code can be repaired. There is no automatic execution on edit, load, or v
 The document and connector-usage records save query text, variables text (including
 unfinished drafts), optional operation name, and transformation source. Snapshot
 provenance records the exact successful definition, `fetchedAt`, and `completedAt`.
-Raw responses and credentials are never saved. Existing SQL documents and connectors
-remain supported; the new GraphQL variant uses `kind: "graphql"`. Consumers of the
-`DatasetQuery` and `Connection` unions should narrow by `kind` before using
-protocol-specific fields. Opening GraphQL documents requires an updated library;
-older versions only understand SQL.
+Raw responses and credentials are never saved. Connections, query definitions, and
+last-run metadata require an explicit `kind: "sql"` or `kind: "graphql"`.
+Consumers of the `DatasetQuery` and `Connection` unions should narrow by `kind`
+before using protocol-specific fields.
 
 JavaScript runs in a fresh QuickJS WebAssembly runtime in a disposable worker. It
 has no network, browser globals, host callbacks, or imports. **Transformation options**

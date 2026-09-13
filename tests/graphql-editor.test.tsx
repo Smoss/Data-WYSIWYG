@@ -68,6 +68,7 @@ function setup(
     const [connections, setConnections] = useState<Connection[]>([
       { kind: "graphql", id: "gql", name: "GraphQL", connector },
       {
+        kind: "sql",
         id: "sql",
         name: "SQL",
         connector: { query: vi.fn(), discoverSchema: vi.fn() },
