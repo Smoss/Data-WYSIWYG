@@ -8,14 +8,14 @@ Open [docs/index.html](docs/index.html) directly in your browser. The local guid
 
 ## Run the workspace
 
-Requires Node.js 22+ and pnpm 11.
+Requires pnpm 11. The SQLite example and integration tests require a Node.js runtime with unflagged `node:sqlite` support; tested with Node.js 25.2.1. The core library remains browser-compatible.
 
 ```sh
 pnpm install
 pnpm dev
 ```
 
-The example starts at http://127.0.0.1:5173 with an editable U.S. GDP chart for 1929–2025. The bundled annual nominal GDP snapshot comes from [BEA via FRED (GDPA)](https://fred.stlouisfed.org/series/GDPA), updated April 9, 2026; billions are converted to trillions of current U.S. dollars for display. Use the year-range widget to explore a period, select the chart to customize it, or edit values in Datasets. **Load U.S. GDP** restores the snapshot. Use **Load example** for the revenue demo or upload a CSV/JSON file. Nothing is sent to a server or saved automatically; export your document to keep your work.
+The example starts at http://127.0.0.1:5173 with an editable U.S. GDP chart for 1929–2025. The bundled annual nominal GDP snapshot comes from [BEA via FRED (GDPA)](https://fred.stlouisfed.org/series/GDPA), updated April 9, 2026; billions are converted to trillions of current U.S. dollars for display. Use the year-range widget to explore a period, select the chart to customize it, or edit values in Datasets. **Load U.S. GDP** restores the snapshot. Use **Load example** for the revenue demo or upload a CSV/JSON file. Saving is explicit: **Save** sends the dashboard to the local SQLite example server. **Export document** creates a portable JSON file.
 
 ```sh
 pnpm typecheck
@@ -53,6 +53,56 @@ const restored = deserializeDocument(text);
 ```
 
 Serialization validates structure and source tables. Invalid transformation dependencies remain representable so users can repair their documents; execution reports dataset and step errors without breaking unaffected widgets. Dates are stored as UTC ISO strings, missing values as `null`.
+
+## Save dashboards through a host adapter
+
+`@data-wysiwyg/document` exports `DashboardStore`, `DashboardRecords`, and six record types. React still edits a complete `DashboardDocument`; convert at the persistence boundary:
+
+```ts
+import {
+  toDashboardRecords,
+  fromDashboardRecords,
+  type DashboardStore,
+  type DashboardDocument,
+} from "@data-wysiwyg/document";
+
+async function saveAndLoad(store: DashboardStore, document: DashboardDocument) {
+  const id = crypto.randomUUID(); // Retain this ID for subsequent saves.
+  await store.save(toDashboardRecords(document, { id, name: "Revenue" }));
+  const records = await store.load(id);
+  return records ? fromDashboardRecords(records) : null;
+}
+```
+
+| Record | Responsibility |
+| --- | --- |
+| `DashboardRecord` | ID, name, storage format version, ordered dataset catalog |
+| `ItemRecord` | Widget ID, ordering, layout, chart reference or inline filter configuration |
+| `ChartRecord` | Chart/KPI/table configuration and dataset binding |
+| `TransformationRecord` | One step, with dataset ID, step ID, and position |
+| `DatasetSnapshotRecord` | Source table, connector-usage reference, and successful-query provenance |
+| `ConnectorUsageRecord` | Dataset's connection ID and current SQL definition |
+
+All children belong to one dashboard. IDs are scoped by dashboard; transformation step IDs are additionally scoped by dataset. Item and Chart retain the widget ID. Snapshots and connector usages use dataset identity. The dataset catalog preserves names, ordering, and derived source references, including pipelines with zero steps. Step positions are contiguous from zero. A step consumes its predecessor's output, or its catalog source for the first step; joins retain their second dataset reference. Source rows are saved, while derived results are recomputed.
+
+The current SQL may differ from the SQL that produced a snapshot. `ConnectorUsageRecord` stores the current definition; snapshot `lastRun` stores the executed connection, SQL, and completion time. A never-run usage can have no snapshot and loads as an empty source. A successful query returning zero rows still retains its schema and provenance. Opening saved data does not execute queries; the host resolves connection IDs to live connectors when users run them. Connector implementations and credentials are not serialized.
+
+`DashboardStore` provides `list()` (IDs and names), `load(id)` (`null` when absent), `save(records)`, and idempotent `delete(id)`. Save must atomically replace that dashboard and its children, removing deleted records. Saves are last-write-wins without revision history. Implementations must return independent objects. `validateDashboardRecords`, `serializeDashboardRecords`, and `deserializeDashboardRecords` validate the storage format and assembly references. Broken execution dependencies remain representable for repair, matching document serialization. Existing `serializeDocument` / `deserializeDocument` keep their original portable format.
+
+### Runnable SQLite example
+
+Run `pnpm dev` to build the library and start Vite on port 5173 plus the local API on port 5174. Use the playground's dashboard name, **Save**, **Save As**, and **Open saved dashboard** controls. Saving captures current state; changes made during a save remain unsaved. Replacing unsaved work asks for confirmation. Errors retain the current editor contents. Existing undo is session-only.
+
+The implementation lives in `examples/playground/server/store.ts` (six SQLite tables and transactions), `server/http.ts` (HTTP routes), and `src/storage.ts` (browser adapter). Structured payloads use JSON columns; identity, ownership, and ordering use relational columns. The SQLite dependency stays out of library packages.
+
+- Default database: `examples/playground/.data/dashboards.sqlite` (ignored by Git).
+- `DASHBOARD_DB_PATH`: override the database path, or use `:memory:` for an ephemeral example.
+- `DASHBOARD_API_PORT`: override the API port; the Vite proxy uses the same setting.
+- `pnpm dev:api`: run only the API; `pnpm --filter @data-wysiwyg/playground dev`: run only Vite.
+- `pnpm build && pnpm preview`: serve the production build with the API.
+- API: `GET /api/dashboards`; `GET`, `PUT`, and `DELETE /api/dashboards/:id`. Successful writes/deletes return 204; missing loads return 404; invalid saves return 400.
+
+The example binds to loopback, accepts at most 64 MiB per save request, and has no authentication or execution logging. It is a local integration example; hosts provide production access control and resource limits. SQLite may print its runtime experimental-feature notice. Integration tests use temporary database files; browser tests use an isolated in-memory SQLite server.
 
 ## Compose your own UI
 
@@ -161,7 +211,7 @@ const schema: DatabaseSchema = {
 
 The schema browser groups by catalog/schema, searches table and column names, and displays types, nullability, and descriptions. Discovery is cached per connection ID and connector instance for the editor session; **Refresh schema** reloads it. Discovery failures do not prevent manually entered SQL from running. Browsing does not query rows or generate SQL.
 
-A query dataset is an ordinary source dataset with optional `query: DatasetQuery` metadata (exported from the document package). Metadata stores draft `connectionId` and `sql`, plus optional `lastRun: { connectionId, sql, completedAt }`. SQL drafts commit on blur or Run; successful runs atomically update the snapshot and last-run metadata. Exported version-1 documents include both, so they reopen without a connector. Old documents load in the updated library; older library releases do not preserve query metadata. No automatic execution occurs on load, undo, redo, discovery, or dashboard interaction.
+A query dataset is an ordinary source dataset with optional `query: DatasetQuery` metadata (exported from the document package). Metadata stores draft `connectionId` and `sql`, plus optional `lastRun: { connectionId, sql, completedAt }`. SQL edits commit immediately to the controlled document; successful runs atomically update the snapshot and last-run metadata. Exported version-1 documents include both, so they reopen without a connector. Old documents load in the updated library; older library releases do not preserve query metadata. No automatic execution occurs on load, undo, redo, discovery, or dashboard interaction.
 
 Query results are read-only in both the dataset grid and `editSourceCell`. Create a derived dataset to transform them locally. Refresh preserves the dataset ID and compatible column bindings, and reports removed or type-changed output columns for repair. A failed run keeps the previous result. Empty successful results keep their columns and differ from an unrun draft. Missing connections disable execution while leaving snapshots usable. `DashboardViewer` needs no connectors.
 
@@ -239,4 +289,4 @@ Unit tests cover dataframe results, immutability, conversion failures, document 
 
 A 100,000-row × 20-column fixture on Apple M1 Pro, macOS arm64, Node v25.2.1 measured 474 ms construction, 69 ms filtering, and 14 ms grouping in the initial benchmark. Run `pnpm benchmark` for current results; timings vary by hardware and workload and do not measure remote I/O or browser paint time.
 
-Deferred: built-in database adapters, backend visual execution, persistence, accounts, TypeScript sandboxing, Excel, pivots, window functions, collaboration, chart cross-filtering, and Pandas method-for-method compatibility.
+Deferred: production database adapters, backend visual execution, accounts, TypeScript sandboxing, Excel, pivots, window functions, collaboration, chart cross-filtering, and Pandas method-for-method compatibility.

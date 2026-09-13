@@ -21,8 +21,12 @@ body {
   line-height: 1.7;
   color: #526a73;
 }
-.source-note strong { color: #1a3038; }
-.source-note a { color: #087d72; }
+.source-note strong {
+  color: #1a3038;
+}
+.source-note a {
+  color: #087d72;
+}
 .example-header {
   display: flex;
   justify-content: space-between;
@@ -60,6 +64,7 @@ h1 em {
   max-width: 490px;
 }
 .example-actions button,
+.example-persistence button,
 .example-file {
   font: 12px system-ui;
   padding: 9px 12px;
@@ -92,4 +97,43 @@ h1 em {
   h1 {
     font-size: 28px;
   }
+}
+
+.example-persistence {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 18px;
+  margin: 12px 0;
+  background: #fff;
+  border: 1px solid #dce3e7;
+  border-radius: 12px;
+}
+.example-persistence label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+.example-persistence input,
+.example-persistence select {
+  padding: 8px;
+  max-width: 260px;
+}
+.example-persistence [role="alert"] {
+  width: 100%;
+  color: #a32222;
+}
+
+.example-persistence button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.example-persistence input,
+.example-persistence select {
+  font: 13px system-ui;
+  border: 1px solid #cfd9df;
+  border-radius: 6px;
+  color: #27434d;
+  background: #fff;
 }

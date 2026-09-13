@@ -8,9 +8,10 @@ export default defineConfig({
   },
   webServer: {
     command:
-      "pnpm --filter @data-wysiwyg/playground exec vite preview --host 127.0.0.1 --port 4173",
+      "node scripts/playground.mjs --preview",
     url: "http://127.0.0.1:4173",
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
+    env: { DASHBOARD_API_PORT: "4174", DASHBOARD_DB_PATH: ":memory:" },
   },
   timeout: 40000,
 });

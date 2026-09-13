@@ -107,14 +107,7 @@ function QueryEditor({
   const connection = configurationError
     ? undefined
     : connections.find((c) => c.id === query?.connectionId);
-  const [draft, setDraft] = useState(query?.sql ?? "");
-  const [savedQuery, setSavedQuery] = useState(query);
-  const [savedGeneration, setSavedGeneration] = useState(session.generation);
-  if (savedQuery !== query || savedGeneration !== session.generation) {
-    setSavedQuery(query);
-    setSavedGeneration(session.generation);
-    setDraft(query?.sql ?? "");
-  }
+  const draft = query?.sql ?? "";
   const [schema, setSchema] = useState<DatabaseSchema>();
   const [schemaError, setSchemaError] = useState("");
   const [schemaPending, setSchemaPending] = useState(false);
@@ -219,15 +212,9 @@ function QueryEditor({
       ),
     });
   }
-  function saveDraft() {
-    const current = latest.current.source?.query;
-    if (current && draft !== current.sql)
-      updateQuery({ ...current, sql: draft });
-  }
   async function run() {
     if (!connection || !query || !draft.trim() || session.active.has(datasetId))
       return;
-    saveDraft();
     const current = latest.current;
     const executed = current.source!.query!;
     const token = ++request.current;
@@ -403,11 +390,8 @@ function QueryEditor({
             id={sqlId}
             spellCheck={false}
             value={draft}
-            onBlur={saveDraft}
             onChange={(e) => {
-              request.current++;
-              setDraft(e.target.value);
-              setError("");
+              updateQuery({ ...query, sql: e.target.value });
             }}
           />
           <button

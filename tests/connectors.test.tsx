@@ -496,16 +496,14 @@ it("uses local frames for chart and filter edits and renders the viewer without 
   }
 });
 
-it("resets uncommitted SQL on external document replacement", () => {
+it("commits SQL immediately and restores an external document replacement", () => {
   const host = setup();
-  fireEvent.change(screen.getByLabelText("SQL"), {
-    target: { value: "unsaved SQL" },
-  });
-  host.replace({ ...host.latest() });
-  expect(screen.getByLabelText("SQL")).toHaveProperty(
-    "value",
-    "SELECT revenue FROM sales",
-  );
+  const original = host.latest();
+  fireEvent.change(screen.getByLabelText("SQL"), { target: { value: "unsaved SQL" } });
+  expect(host.source().query!.sql).toBe("unsaved SQL");
+  expect(host.connector.query).not.toHaveBeenCalled();
+  host.replace({ ...original });
+  expect(screen.getByLabelText("SQL")).toHaveProperty("value", "SELECT revenue FROM sales");
 });
 
 it("creates a query source from the dashboard toolbar independently of derived datasets", async () => {

@@ -18,6 +18,7 @@ import "@data-wysiwyg/react/styles.css";
 import "./style.css";
 import { demoConnections } from "./connector";
 import { gdpDocument } from "./gdp";
+import { useSavedDashboard } from "./SavedDashboards";
 function sample(): DashboardDocument {
   const source = createSource(
     "Monthly revenue",
@@ -71,6 +72,7 @@ function download(text: string, name: string, type = "application/json") {
 }
 function App() {
   const state = useDashboardState(gdpDocument);
+  const persistence = useSavedDashboard(state.value, state.onChange);
   const [connectionsEnabled, setConnectionsEnabled] = useState(true);
   const [view, setView] = useState(false),
     [error, setError] = useState("");
@@ -90,12 +92,11 @@ function App() {
         </div>
         <div className="example-actions">
           <label><input type="checkbox" checked={connectionsEnabled} onChange={(e) => setConnectionsEnabled(e.target.checked)} />Enable demo connector</label>
-          <button onClick={() => { state.onChange(gdpDocument()); setView(false); }}>Load U.S. GDP</button>
-          <button onClick={() => state.onChange(sample())}>Load example</button>
+          <button onClick={() => { if (persistence.replace(gdpDocument(), "U.S. GDP")) setView(false); }}>Load U.S. GDP</button>
+          <button onClick={() => persistence.replace(sample(), "Monthly revenue")}>Load example</button>
           <button
             onClick={() => {
-              state.onChange(createDocument());
-              setView(false);
+              if (persistence.replace(createDocument())) setView(false);
             }}
           >
             New document
@@ -118,7 +119,7 @@ function App() {
               onChange={async (e) => {
                 try {
                   const f = e.target.files?.[0];
-                  if (f) state.onChange(deserializeDocument(await f.text()));
+                  if (f) persistence.replace(deserializeDocument(await f.text()), f.name.replace(/\.json$/i, ""));
                   setError("");
                 } catch (e) {
                   setError((e as Error).message);
@@ -128,6 +129,7 @@ function App() {
           </label>
         </div>
       </header>
+      {persistence.controls}
       <aside className="source-note">
         <strong>U.S. GDP dataset · 1929–2025</strong>
         <span>Annual nominal GDP, in trillions of current U.S. dollars. Not adjusted for inflation.</span>
@@ -163,7 +165,7 @@ function App() {
       <footer className="example-footer">
         <span>@data-wysiwyg/react</span>
         <span>
-          Files are processed locally. This example does not save your work.
+          Save stores this dashboard in the local SQLite example server.
         </span>
       </footer>
     </>

@@ -37,6 +37,7 @@
           ><span>09</span>Troubleshooting & validation</a
         >
         <a href="#connectors"><span>10</span>Database connectors</a>
+        <a href="#persistence">Saving dashboards</a>
       </nav>
       <div class="sidebar-bottom">
         <span class="status-dot"></span>v0.1 · Local documentation
@@ -1421,8 +1422,8 @@ pnpm benchmark</code></pre>
           <h3>Current boundaries</h3>
           <p>
             V1 uses local, in-memory datasets from files or host-provided SQL
-            connectors. Built-in database adapters, remote visual execution,
-            backend persistence, accounts, collaboration, Excel import, pivots,
+            connectors. Production database adapters, remote visual execution,
+            accounts, collaboration, Excel import, pivots,
             windows, chart-to-chart selection filtering, and a TypeScript
             sandbox are deferred. The dataframe API is a focused TypeScript API,
             not Pandas method-for-method compatibility.
@@ -1523,8 +1524,7 @@ const connections: readonly Connection[] = [
           <p>
             Source datasets may carry <code>query: DatasetQuery</code> (document
             package): draft connectionId and sql, plus optional lastRun
-            containing connectionId, sql, and completedAt. Drafts commit on blur
-            or Run. Successful runs atomically replace data and record the
+            containing connectionId, sql, and completedAt. SQL edits commit immediately to the controlled document. Successful runs atomically replace data and record the
             executed SQL. Version-1 documents save both drafts and snapshots and
             work without connectors. Older library versions do not understand
             query metadata; existing documents load in the updated library.
@@ -1563,6 +1563,56 @@ const connections: readonly Connection[] = [
             connector to verify offline reopening. It is a fixture, not a SQL
             engine.
           </p>
+        </section>
+        <section id="persistence" class="doc-section" aria-labelledby="heading-persistence" data-search="save storage sqlite dashboard records connector usage snapshot persistence adapter">
+          <h2 id="heading-persistence">Saving dashboards</h2>
+          <p>The editor still uses DashboardDocument. The document package exports
+            DashboardRecords and DashboardStore for host-managed persistence.
+            Convert with toDashboardRecords(document, { id, name }) before saving,
+            and fromDashboardRecords(records) after loading. Keep the same dashboard
+            ID for updates; use a new ID for Save As.</p>
+          <table><thead><tr><th>Record</th><th>Stores</th></tr></thead><tbody>
+            <tr><td>DashboardRecord</td><td>Name, version, ordered dataset catalog including empty pipelines</td></tr>
+            <tr><td>ItemRecord</td><td>Widget placement, order, chart reference or inline filter</td></tr>
+            <tr><td>ChartRecord</td><td>Chart, KPI or table configuration and dataset binding</td></tr>
+            <tr><td>TransformationRecord</td><td>One ordered step belonging to a derived dataset</td></tr>
+            <tr><td>DatasetSnapshotRecord</td><td>Typed source data and successful-query provenance</td></tr>
+            <tr><td>ConnectorUsageRecord</td><td>Connection ID and current SQL definition</td></tr>
+          </tbody></table>
+          <pre><code>const records = toDashboardRecords(document, { id, name: "Revenue" });
+await store.save(records);
+const saved = await store.load(id);
+if (saved) setDocument(fromDashboardRecords(saved));</code></pre>
+          <p>DashboardStore provides list, load, save, and delete. Missing loads return
+            null. Save replaces one dashboard and all its children atomically,
+            removing deleted records. Delete is idempotent. Saves are last-write-wins;
+            no history is stored. All children are dashboard-owned. Transformation
+            step IDs are additionally scoped by dataset; step positions begin at zero.</p>
+          <p>Source rows are captured; derived results are recomputed. The current
+            query lives on ConnectorUsage, while snapshot lastRun records the query
+            that produced the captured data. Queries can be saved before execution.
+            Loading a usage without a snapshot produces an empty source table.
+            Opening never automatically executes queries. Hosts provide live
+            connectors and credentials separately.</p>
+          <p>validateDashboardRecords, serializeDashboardRecords and
+            deserializeDashboardRecords check structure and assembly integrity.
+            Repairable broken dataset and field bindings remain supported.
+            Existing document JSON export/import remains compatible.</p>
+          <h3>Try the SQLite example</h3>
+          <p>Run <code>pnpm dev</code>, then use Save, Save As and Open saved dashboard.
+            The local API listens on port 5174 and Vite on 5173. The example needs
+            a Node runtime with unflagged node:sqlite support (tested with 25.2.1).
+            Data is stored in examples/playground/.data/dashboards.sqlite.
+            DASHBOARD_DB_PATH and DASHBOARD_API_PORT override the path and API port.
+            Run pnpm build followed by pnpm preview for the built app.</p>
+          <p>The server uses six SQLite tables, prepared statements and transactions;
+            the library has no SQLite dependency. See examples/playground/server/store.ts,
+            server/http.ts and src/storage.ts. The API supports listing at
+            /api/dashboards and GET/PUT/DELETE at /api/dashboards/:id. This loopback-only
+            example has no authentication and limits save requests to 64 MiB.
+            Save errors preserve edits; edits during a save remain unsaved.
+            New/sample/import actions start a new identity and confirm before
+            discarding edits. Undo remains in memory only.</p>
         </section>
         <p id="no-results" hidden>
           No matching guides. Try “worker”, “upload”, “filter”, or a component

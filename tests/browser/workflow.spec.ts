@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+test.beforeEach(async ({ page }) => { page.on("dialog", dialog => dialog.accept()); });
 test("GDP opens by default, filters years, and stays editable in preview", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("img", { name: "area chart: U.S. GDP over time · nominal, 97 marks" })).toBeVisible();
