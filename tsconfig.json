@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@data-wysiwyg/data": ["packages/data/src/index.ts"],
+      "@data-wysiwyg/document": ["packages/document/src/index.ts"],
+      "@data-wysiwyg/worker": ["packages/worker/src/index.ts"],
+      "@data-wysiwyg/react": ["packages/react/src/index.ts"]
+    }
+  },
+  "include": ["packages", "examples", "tests", "scripts", "*.ts"]
+}
