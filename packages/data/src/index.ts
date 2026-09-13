@@ -1,20 +1,20 @@
 import { convert } from "./conversion.js";
-export { convert } from "./conversion.js";
-import { evaluate } from "./expression.js";
-import { compareRows, calculateAggregate } from "./operations.js";
 import { parseCSVTable } from "./csv.js";
-export { parseCSV } from "./csv.js";
 import {
-  dataTypes,
   aggregateDefinitions,
+  dataTypes,
   DEFAULT_MAX_ROWS,
-  type DataType,
-  type BinaryOp,
-  type FunctionName,
   type AggregateOp,
-  type JoinMode,
+  type BinaryOp,
+  type DataType,
+  type FunctionName,
   type ImportFormat,
+  type JoinMode,
 } from "./definitions.js";
+import { evaluate } from "./expression.js";
+import { calculateAggregate, compareRows } from "./operations.js";
+export { convert } from "./conversion.js";
+export { parseCSV } from "./csv.js";
 export * from "./definitions.js";
 export type Cell = string | number | boolean | null;
 export interface Column {

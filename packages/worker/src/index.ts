@@ -1,17 +1,17 @@
-import { isFilterWidgetType } from "@data-wysiwyg/document";
-import { DEFAULT_MAX_ROWS, type ImportFormat } from "@data-wysiwyg/data";
 import type { DataType, TableData } from "@data-wysiwyg/data";
+import { DEFAULT_MAX_ROWS, type ImportFormat } from "@data-wysiwyg/data";
 import type {
   DashboardDocument,
-  ExecutionOptions,
   Dataset,
+  ExecutionOptions,
   Widget,
 } from "@data-wysiwyg/document";
+import { isFilterWidgetType } from "@data-wysiwyg/document";
 import type {
+  ExecutionResult,
   Request,
   RequestPayload,
   Response,
-  ExecutionResult,
 } from "./protocol.js";
 export type { DatasetInfo, ExecutionResult } from "./protocol.js";
 export type WorkerFactory = () => Worker;

@@ -1,30 +1,14 @@
 import {
-  widgetTypes,
-  widgetAggregations,
-  isFilterWidgetType,
-  MAX_CHART_MARKS,
-  MAX_FILTER_CATEGORIES,
-  TABLE_PREVIEW_ROWS,
-  CANVAS_COLUMNS,
-  MIN_WIDGET_WIDTH,
-  MIN_WIDGET_HEIGHT,
-  isValidLayout,
-  type WidgetType,
-  type WidgetAggregation,
-} from "./definitions.js";
-export * from "./definitions.js";
-import { z } from "zod";
-import {
-  dataTypes,
-  binaryOps,
-  functionNames,
-  aggregateOps,
-  joinModes,
   DEFAULT_MAX_ROWS,
   DataFrame,
-  convert,
+  aggregateOps,
   binary,
+  binaryOps,
   col,
+  convert,
+  dataTypes,
+  functionNames,
+  joinModes,
   lit,
   uid,
   type Cell,
@@ -33,6 +17,22 @@ import {
   type Step,
   type TableData,
 } from "@data-wysiwyg/data";
+import { z } from "zod";
+import {
+  CANVAS_COLUMNS,
+  MAX_CHART_MARKS,
+  MAX_FILTER_CATEGORIES,
+  MIN_WIDGET_HEIGHT,
+  MIN_WIDGET_WIDTH,
+  TABLE_PREVIEW_ROWS,
+  isFilterWidgetType,
+  isValidLayout,
+  widgetAggregations,
+  widgetTypes,
+  type WidgetAggregation,
+  type WidgetType,
+} from "./definitions.js";
+export * from "./definitions.js";
 export type Dataset = { id: string; name: string } & (
   | { kind: "source"; data: TableData }
   | { kind: "derived"; sourceId: string; steps: Step[] }
@@ -347,7 +347,7 @@ function evaluateFilter(frame: DataFrame, w: Widget): WidgetResult {
   const d = frame.select([c.id]).group([c.id], []);
   if (d.length > MAX_FILTER_CATEGORIES)
     throw new Error(
-      "Filter has more than 5,000 categories. Choose another column.",
+      `Filter has more than ${MAX_FILTER_CATEGORIES.toLocaleString("en-US")} categories. Choose another column.`,
     );
   const data = d.toJSON();
   return {
@@ -356,6 +356,18 @@ function evaluateFilter(frame: DataFrame, w: Widget): WidgetResult {
     total: d.length,
     sampled: false,
   };
+}
+function allocateMeasure(columns: readonly Column[]): {
+  id: string;
+  name: string;
+} {
+  let id = "__measure";
+  for (let suffix = 2; columns.some((column) => column.id === id); suffix++)
+    id = `__measure:${suffix}`;
+  let name = "Value";
+  for (let suffix = 2; columns.some((column) => column.name === name); suffix++)
+    name = `Value ${suffix}`;
+  return { id, name };
 }
 function prepareMeasure(
   input: DataFrame,
@@ -368,13 +380,9 @@ function prepareMeasure(
     if (w.aggregate && w.aggregate !== "none") {
       // Identity and display name are independent; neither reserves a source
       // column name or ID. Keep the allocated ID as the result binding.
-      const columns = data.columns;
-      measure = "__measure";
-      for (let suffix = 2; columns.some((c) => c.id === measure); suffix++)
-        measure = `__measure:${suffix}`;
-      let label = "Value";
-      for (let suffix = 2; columns.some((c) => c.name === label); suffix++)
-        label = `Value ${suffix}`;
+      const binding = allocateMeasure(data.columns);
+      measure = binding.id;
+      const label = binding.name;
       data = data.group(w.type === "kpi" ? [] : [w.x!], [
         {
           id: measure,
@@ -396,7 +404,7 @@ function sampleChart(input: DataFrame, w: Widget) {
   if (total > MAX_CHART_MARKS && w.type !== "table") {
     if (!w.sample)
       throw new Error(
-        `${total.toLocaleString()} marks exceed the 5,000 limit. Aggregate or enable sampling.`,
+        `${total.toLocaleString()} marks exceed the ${MAX_CHART_MARKS.toLocaleString("en-US")} limit. Aggregate or enable sampling.`,
       );
     data = data.sample(Math.min(MAX_CHART_MARKS, w.sample));
     sampled = true;

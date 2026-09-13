@@ -142,3 +142,37 @@ it("keeps aggregate identity independent of labels and source IDs", () => {
   expect(next.columns.find((c) => c.id !== widget.x)?.name).toBe("Value");
   expect(frame.toJSON()).toEqual(before);
 });
+
+it("keeps table column IDs and preview limits independent of display names", () => {
+  const frame = DataFrame.fromRecords(
+    Array.from({ length: 201 }, (_, i) => ({ Display: i })),
+  );
+  const result = evaluateWidget(frame, createWidget("table", "d"), []);
+  expect(result.rows).toHaveLength(200);
+  expect(result.rows[0]).toEqual({ c0: 0 });
+  expect(result.total).toBe(201);
+});
+it("retains all category options despite active dashboard filters", () => {
+  const frame = DataFrame.fromRecords([{ category: "A" }, { category: "B" }]);
+  const widget = {
+    ...createWidget("category-filter", "d"),
+    filter: { column: "c0", value: "A" },
+  };
+  expect(evaluateWidget(frame, widget, [widget]).rows).toEqual([
+    { value: "A" },
+    { value: "B" },
+  ]);
+});
+it("accepts exactly the chart mark limit without sampling", () => {
+  const frame = DataFrame.fromRecords(
+    Array.from({ length: 5000 }, (_, i) => ({ x: i, y: i })),
+  );
+  const result = evaluateWidget(
+    frame,
+    { ...createWidget("line", "d"), x: "c0", y: "c1" },
+    [],
+  );
+  expect(result.error).toBeUndefined();
+  expect(result.sampled).toBe(false);
+  expect(result.rows).toHaveLength(5000);
+});

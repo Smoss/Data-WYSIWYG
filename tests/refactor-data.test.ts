@@ -121,3 +121,31 @@ it("retains header-only schemas and stable null-last sorting in both directions"
     "r4",
   ]);
 });
+
+it("preserves aggregate types, null handling and empty global groups", () => {
+  const frame = DataFrame.fromRecords([
+    { label: "b", value: 1 },
+    { label: "a", value: null },
+  ]);
+  const aggregates = [
+    { id: "rows", name: "rows", op: "count" as const },
+    { id: "present", name: "present", op: "count" as const, column: "c1" },
+    { id: "min", name: "min", op: "min" as const, column: "c0" },
+    { id: "max", name: "max", op: "max" as const, column: "c0" },
+    { id: "mean", name: "mean", op: "mean" as const, column: "c1" },
+  ];
+  const result = frame.group([], aggregates);
+  expect(result.records()).toEqual([
+    { rows: 2, present: 1, min: "a", max: "b", mean: 1 },
+  ]);
+  expect(result.columns.map((column) => column.type)).toEqual([
+    "number",
+    "number",
+    "string",
+    "string",
+    "number",
+  ]);
+  expect(frame.filter(lit(false)).group([], aggregates).records()).toEqual([
+    { rows: 0, present: 0, min: null, max: null, mean: null },
+  ]);
+});

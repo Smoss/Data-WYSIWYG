@@ -58,3 +58,8 @@ export const stepKinds = [
   "join",
 ] as const;
 export const DEFAULT_MAX_ROWS = 1_000_000;
+
+export const isImportFormat = (
+  format: string | undefined,
+): format is ImportFormat =>
+  (importFormats as readonly (string | undefined)[]).includes(format);

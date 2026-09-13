@@ -3,9 +3,9 @@ import {
   booleanOps,
   functionDefinitions,
   type ArithmeticOp,
+  type BinaryOp,
   type BooleanOp,
   type ComparisonOp,
-  type BinaryOp,
   type FunctionName,
 } from "./definitions.js";
 import type { Cell, Expression } from "./index.js";
@@ -17,13 +17,21 @@ function evaluateArithmetic(
 ): Cell {
   if (typeof left !== "number" || typeof right !== "number")
     throw new Error("Arithmetic requires numbers");
-  const operations = {
-    "+": () => left + right,
-    "-": () => left - right,
-    "*": () => left * right,
-    "/": () => (right === 0 ? NaN : left / right),
-  };
-  const result = operations[op]();
+  let result: number;
+  switch (op) {
+    case "+":
+      result = left + right;
+      break;
+    case "-":
+      result = left - right;
+      break;
+    case "*":
+      result = left * right;
+      break;
+    case "/":
+      result = right === 0 ? NaN : left / right;
+      break;
+  }
   return Number.isFinite(result) ? result : null;
 }
 function evaluateBoolean(

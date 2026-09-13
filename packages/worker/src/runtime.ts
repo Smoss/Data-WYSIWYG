@@ -1,11 +1,11 @@
 import { DataFrame, importData } from "@data-wysiwyg/data";
 import {
-  executeDocument,
   evaluateWidget,
+  executeDocument,
   widgetError,
   type Widget,
 } from "@data-wysiwyg/document";
-import type { Request, Response, ExecutionResult } from "./protocol.js";
+import type { ExecutionResult, Request, Response } from "./protocol.js";
 let frames = new Map<string, DataFrame>();
 let datasets: ExecutionResult["datasets"] = {};
 let errors: Record<string, string> = {};

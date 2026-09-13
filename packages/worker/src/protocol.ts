@@ -1,10 +1,10 @@
+import type { Column, DataType, TableData } from "@data-wysiwyg/data";
 import { type ImportFormat } from "@data-wysiwyg/data";
-import type { DataType, TableData, Column } from "@data-wysiwyg/data";
 import type {
   DashboardDocument,
   ExecutionOptions,
-  WidgetResult,
   Widget,
+  WidgetResult,
 } from "@data-wysiwyg/document";
 export interface DatasetInfo {
   columns: Column[];
