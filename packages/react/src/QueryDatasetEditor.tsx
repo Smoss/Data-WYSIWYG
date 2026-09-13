@@ -4,9 +4,7 @@ import type { ControlledProps } from "./state.js";
 import {
   createQuerySession,
   QuerySessionContext,
-  useQueryGeneration,
-  useDatabaseSchema,
-  useQueryExecution,
+  useQueryEditorState,
 } from "./queryState.js";
 export { createQuerySession, QuerySessionContext } from "./queryState.js";
 
@@ -81,11 +79,7 @@ function QueryEditor({
   const connection = configurationError
     ? undefined
     : connections.find((c) => c.id === query?.connectionId);
-  const generation = useQueryGeneration(session);
-  const [draft, setDraft] = useState(query?.sql ?? "");
-  const [search, setSearch] = useState("");
-  const discovery = useDatabaseSchema(session, connection);
-  const execution = useQueryExecution(session, {
+  const editor = useQueryEditorState(session, {
     value,
     onChange,
     datasetId,
@@ -93,27 +87,17 @@ function QueryEditor({
     connection,
     executionOptions,
   });
-  useLayoutEffect(() => {
-    setDraft(query?.sql ?? "");
-  }, [query, generation]);
 
-  const schema =
-    discovery.state.status === "success" ? discovery.state.data : undefined;
-  const schemaError =
-    discovery.state.status === "error" ? discovery.state.error : "";
-  const schemaPending = discovery.state.status === "loading";
   const {
-    pending,
+    draft,
+    search,
+    schema: discovery,
     feedback: { error, notice },
-    updateQuery,
-  } = execution;
-  function saveDraft() {
-    if (query && draft !== query.sql) updateQuery({ ...query, sql: draft });
-  }
-  function run() {
-    saveDraft();
-    void execution.run();
-  }
+  } = editor.state;
+  const { pending } = editor;
+  const schema = discovery.status === "success" ? discovery.data : undefined;
+  const schemaError = discovery.status === "error" ? discovery.error : "";
+  const schemaPending = discovery.status === "loading";
   if (!source || !query) return null;
   const changed =
     !query.lastRun ||
@@ -136,13 +120,7 @@ function QueryEditor({
         Connection
         <select
           value={query.connectionId}
-          onChange={(e) =>
-            updateQuery({
-              ...query,
-              sql: draft,
-              connectionId: e.target.value,
-            })
-          }
+          onChange={(e) => editor.selectConnection(e.target.value)}
         >
           {!connection && (
             <option value={query.connectionId}>
@@ -168,12 +146,15 @@ function QueryEditor({
         <aside className="dw-schema" aria-label="Database schema">
           <label>
             Search tables and columns
-            <input value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input
+              value={search}
+              onChange={(e) => editor.setSearch(e.target.value)}
+            />
           </label>
           <button
             type="button"
             disabled={!connection || schemaPending}
-            onClick={discovery.refresh}
+            onClick={editor.refreshSchema}
           >
             Refresh schema
           </button>
@@ -229,16 +210,13 @@ function QueryEditor({
             id={sqlId}
             spellCheck={false}
             value={draft}
-            onBlur={saveDraft}
-            onChange={(e) => {
-              execution.invalidate();
-              setDraft(e.target.value);
-            }}
+            onBlur={editor.saveDraft}
+            onChange={(e) => editor.editDraft(e.target.value)}
           />
           <button
             type="button"
             disabled={!connection || !draft.trim() || pending}
-            onClick={run}
+            onClick={editor.run}
           >
             {pending ? "Running…" : changed ? "Run" : "Refresh"}
           </button>

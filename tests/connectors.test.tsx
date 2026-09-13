@@ -715,3 +715,58 @@ it("discards query and discovery responses from a replaced connector in Strict M
   await screen.findByRole("button", { name: "Refresh" });
   expect(replacement.query).toHaveBeenCalledTimes(1);
 });
+
+it("preserves SQL and search while schema refresh completes", async () => {
+  const refresh = deferred<{ tables: [] }>();
+  const discoverSchema = vi
+    .fn()
+    .mockResolvedValueOnce({ tables: [] })
+    .mockReturnValueOnce(refresh.promise);
+  const host = setup({
+    connector: { query: vi.fn(async () => data()), discoverSchema },
+  });
+  await screen.findByText("No matching tables or columns.");
+  fireEvent.change(screen.getByLabelText("SQL"), {
+    target: { value: "SELECT edited FROM sales" },
+  });
+  fireEvent.change(screen.getByLabelText("Search tables and columns"), {
+    target: { value: "revenue" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Refresh schema" }));
+  expect(screen.getByText("Loading schema…")).toBeTruthy();
+  await act(async () => refresh.resolve({ tables: [] }));
+  expect(screen.getByLabelText("SQL")).toHaveProperty(
+    "value",
+    "SELECT edited FROM sales",
+  );
+  expect(screen.getByLabelText("Search tables and columns")).toHaveProperty(
+    "value",
+    "revenue",
+  );
+  expect(host.connector.query).not.toHaveBeenCalled();
+});
+it("clears query feedback on SQL edits while retaining a schema failure", async () => {
+  const host = setup({
+    connector: {
+      query: vi.fn(async () => {
+        throw new Error("Execution failed");
+      }),
+      discoverSchema: async () => {
+        throw new Error("Discovery failed");
+      },
+    },
+  });
+  await screen.findByText(/Discovery failed/);
+  run();
+  await screen.findByText("Execution failed");
+  fireEvent.change(screen.getByLabelText("SQL"), {
+    target: { value: "SELECT retry FROM sales" },
+  });
+  expect(screen.queryByText("Execution failed")).toBeNull();
+  expect(screen.getByText(/Discovery failed/)).toBeTruthy();
+  expect(screen.getByLabelText("SQL")).toHaveProperty(
+    "value",
+    "SELECT retry FROM sales",
+  );
+  expect(host.connector.query).toHaveBeenCalledTimes(1);
+});
