@@ -372,6 +372,49 @@ it("rejects duplicate connection IDs", async () => {
   );
 });
 
+it.each([undefined, "sql"] as const)(
+  "routes SQL connections with kind=%s in a mixed host without restarting discovery",
+  async (kind) => {
+    const host = setup();
+    await screen.findByText("sales");
+    const execute = vi.fn();
+    host.connections([
+      { kind: "graphql", id: "gql", name: "GraphQL", connector: { execute } },
+      { kind, id: "db", name: "Database", connector: host.connector },
+    ]);
+    expect(screen.queryByRole("option", { name: "GraphQL" })).toBeNull();
+    expect(screen.getByRole("option", { name: "Database" })).toBeTruthy();
+    run();
+    await screen.findByText(/Last successful run/);
+    expect(host.connector.query).toHaveBeenCalledWith(
+      "SELECT revenue FROM sales",
+    );
+    expect(host.connector.discoverSchema).toHaveBeenCalledTimes(1);
+    expect(execute).not.toHaveBeenCalled();
+  },
+);
+
+it("rejects duplicate IDs across SQL and GraphQL connections", async () => {
+  const host = setup();
+  host.connections([
+    { id: "db", name: "Database", connector: host.connector },
+    {
+      kind: "graphql",
+      id: "db",
+      name: "GraphQL",
+      connector: { execute: vi.fn() },
+    },
+  ]);
+  expect(await screen.findByRole("alert")).toHaveProperty(
+    "textContent",
+    "Connections must have unique, non-empty IDs.",
+  );
+  expect(screen.getByRole("button", { name: "Run" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+});
+
 it("ignores stale discovery and caches the schema across connection switches", async () => {
   const first = deferred<{ tables: [] }>();
   const discoverA = vi.fn(() => first.promise);
@@ -560,7 +603,7 @@ it("creates a query source from the dashboard toolbar independently of derived d
     kind: "source",
     name: "Database query",
     data: { columns: [], values: {}, rowIds: [] },
-    query: { connectionId: "db", sql: "" },
+    query: { kind: "sql", connectionId: "db", sql: "" },
   });
 });
 
@@ -571,7 +614,8 @@ it.each([false, true])(
     const initial = fixture();
     const source = initial.datasets[0];
     if (source.kind !== "source") throw new Error();
-    if (source.query?.kind === "graphql") throw new Error("Expected SQL fixture");
+    if (source.query?.kind === "graphql")
+      throw new Error("Expected SQL fixture");
     source.query!.lastRun = {
       connectionId: "db",
       sql: source.query!.sql,

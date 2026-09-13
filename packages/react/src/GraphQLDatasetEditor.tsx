@@ -1,41 +1,23 @@
-import {
-  useContext,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useQueryExecution } from "./useQueryExecution.js";
+import { useContext, useId, useState } from "react";
 import { DataFrame } from "@data-wysiwyg/data";
 import type { Dataset, GraphQLDatasetQuery } from "@data-wysiwyg/document";
 import { transformGraphQLResponse } from "@data-wysiwyg/worker";
 import {
-  connectionError,
   type GraphQLConnection,
-  type QueryDatasetEditorProps,
+  type TypedQueryEditorProps,
 } from "./QueryDatasetEditor.js";
 import { graphqlRequest, graphqlResponseJSON } from "./graphql.js";
-import {
-  QuerySessionContext,
-  graphqlRequestKey,
-  useQueryGeneration,
-} from "./queryState.js";
+import { QuerySessionContext, graphqlRequestKey } from "./queryState.js";
 
 type Source = Omit<Extract<Dataset, { kind: "source" }>, "query"> & {
   query: GraphQLDatasetQuery;
 };
-export function GraphQLDatasetEditor(props: QueryDatasetEditorProps) {
+export function GraphQLDatasetEditor(
+  props: TypedQueryEditorProps<GraphQLConnection>,
+) {
   const fieldId = useId();
   const session = useContext(QuerySessionContext)!;
-  const generation = useQueryGeneration(session);
-  const pending = useSyncExternalStore(
-    session.subscribe,
-    () => session.active.has(props.datasetId),
-    () => false,
-  );
-  const [feedback, setFeedback] = useState<{ error?: string; notice?: string }>(
-    {},
-  );
   const [, refresh] = useState(0);
   const dataset = props.value.datasets.find((d) => d.id === props.datasetId);
   const source =
@@ -43,41 +25,21 @@ export function GraphQLDatasetEditor(props: QueryDatasetEditorProps) {
       ? (dataset as Source)
       : undefined;
   const query = source?.query;
-  const configurationError = connectionError(props.connections);
+  const configurationError = props.configurationError;
   const connection = configurationError
     ? undefined
-    : props.connections.find(
-        (c): c is GraphQLConnection =>
-          c.kind === "graphql" && c.id === query?.connectionId,
-      );
-  const current = useRef({
-    props,
-    source,
-    connection,
-    token: 0,
-    mounted: false,
-    generation,
-  });
-  useLayoutEffect(() => {
-    const old = current.current;
-    if (
-      old.source?.query !== query ||
-      old.source?.data !== source?.data ||
-      old.connection?.connector !== connection?.connector ||
-      old.generation !== generation
-    ) {
-      old.token++;
-      setFeedback({});
-    }
-    Object.assign(old, { props, source, connection, generation });
-  });
-  useLayoutEffect(() => {
-    current.current.mounted = true;
-    return () => {
-      current.current.mounted = false;
-      current.current.token++;
-    };
-  }, []);
+    : props.connections.find((c) => c.id === query?.connectionId);
+  const execution = useQueryExecution(
+    session,
+    props.datasetId,
+    { props, source, connection },
+    (input) => [
+      input.source?.query,
+      input.source?.data,
+      input.connection?.connector,
+    ],
+  );
+  const { latest: current, generation, pending, feedback } = execution;
   const stored = session.responses.get(props.datasetId);
   const cached =
     stored &&
@@ -107,8 +69,7 @@ export function GraphQLDatasetEditor(props: QueryDatasetEditorProps) {
     const next = { ...state.source.query, ...patch };
     if (graphqlRequestKey(next) !== graphqlRequestKey(state.source.query))
       session.responses.delete(state.props.datasetId);
-    state.token++;
-    setFeedback({});
+    execution.invalidate();
     emit({ ...state.source, query: next });
   }
   async function run(fetchResponse: boolean) {
@@ -116,87 +77,72 @@ export function GraphQLDatasetEditor(props: QueryDatasetEditorProps) {
     const executed = state.source?.query;
     const connector = state.connection?.connector;
     const datasetId = state.props.datasetId;
-    if (!executed || !connector || session.active.has(datasetId)) return;
-    const token = ++state.token;
-    const startedGeneration = session.generation;
-    const valid = () =>
-      current.current.mounted &&
-      current.current.token === token &&
-      session.generation === startedGeneration;
-    session.active.add(datasetId);
-    session.notify();
-    setFeedback({});
-    try {
-      let entry = session.responses.get(datasetId);
-      if (fetchResponse) {
-        const request = graphqlRequest(executed);
-        const response = await connector.execute(request);
-        if (!valid()) return;
-        entry = {
-          generation: startedGeneration,
-          connector,
-          key: graphqlRequestKey(executed),
-          responseJSON: graphqlResponseJSON(response),
-          fetchedAt: new Date().toISOString(),
-        };
-        session.responses.set(datasetId, entry);
-        refresh((n) => n + 1);
-      }
-      if (
-        !entry ||
-        entry.generation !== startedGeneration ||
-        entry.connector !== connector ||
-        entry.key !== graphqlRequestKey(executed)
-      )
-        throw new Error("Fetch this query before applying its transformation.");
-      const result = await transformGraphQLResponse(
-        executed.transformation,
-        entry.responseJSON,
-        current.current.props.transformationOptions,
-      );
-      if (!valid()) return;
-      const maxRows =
-        current.current.props.executionOptions?.maxRows ?? 1_000_000;
-      if (result.rowIds.length > maxRows)
-        throw new Error(
-          `Transformation result exceeds ${maxRows.toLocaleString()} rows.`,
+    if (!executed || !connector) return;
+    await execution.run(
+      async ({ isCurrent, generation: startedGeneration }) => {
+        let entry = session.responses.get(datasetId);
+        if (fetchResponse) {
+          const request = graphqlRequest(executed);
+          const response = await connector.execute(request);
+          if (!isCurrent()) return;
+          entry = {
+            generation: startedGeneration,
+            connector,
+            key: graphqlRequestKey(executed),
+            responseJSON: graphqlResponseJSON(response),
+            fetchedAt: new Date().toISOString(),
+          };
+          session.responses.set(datasetId, entry);
+          refresh((n) => n + 1);
+        }
+        if (
+          !entry ||
+          entry.generation !== startedGeneration ||
+          entry.connector !== connector ||
+          entry.key !== graphqlRequestKey(executed)
+        )
+          throw new Error(
+            "Fetch this query before applying its transformation.",
+          );
+        const result = await transformGraphQLResponse(
+          executed.transformation,
+          entry.responseJSON,
+          current.current.props.transformationOptions,
         );
-      const data = new DataFrame(result).toJSON();
-      const latest = current.current.source!;
-      const changed = latest.data.columns.filter(
-        (old) =>
-          !data.columns.some(
-            (next) => next.id === old.id && next.type === old.type,
-          ),
-      );
-      const { lastRun: _lastRun, ...definition } = executed;
-      void _lastRun;
-      emit({
-        ...latest,
-        data,
-        query: {
-          ...definition,
-          lastRun: {
+        if (!isCurrent()) return;
+        const maxRows =
+          current.current.props.executionOptions?.maxRows ?? 1_000_000;
+        if (result.rowIds.length > maxRows)
+          throw new Error(
+            `Transformation result exceeds ${maxRows.toLocaleString()} rows.`,
+          );
+        const data = new DataFrame(result).toJSON();
+        const latest = current.current.source!;
+        const changed = latest.data.columns.filter(
+          (old) =>
+            !data.columns.some(
+              (next) => next.id === old.id && next.type === old.type,
+            ),
+        );
+        const { lastRun: _lastRun, ...definition } = executed;
+        void _lastRun;
+        emit({
+          ...latest,
+          data,
+          query: {
             ...definition,
-            fetchedAt: entry.fetchedAt,
-            completedAt: new Date().toISOString(),
+            lastRun: {
+              ...definition,
+              fetchedAt: entry.fetchedAt,
+              completedAt: new Date().toISOString(),
+            },
           },
-        },
-      });
-      setFeedback({
-        notice: changed.length
-          ? `Output schema changed: ${changed.map((c) => c.name).join(", ")}. Check dependent transformations and widgets.`
-          : undefined,
-      });
-    } catch (error) {
-      if (valid())
-        setFeedback({
-          error: error instanceof Error ? error.message : String(error),
         });
-    } finally {
-      session.active.delete(datasetId);
-      session.notify();
-    }
+        return changed.length
+          ? `Output schema changed: ${changed.map((c) => c.name).join(", ")}. Check dependent transformations and widgets.`
+          : undefined;
+      },
+    );
   }
   if (!query || !source) return null;
   const lastRun = query.lastRun;
@@ -221,13 +167,11 @@ export function GraphQLDatasetEditor(props: QueryDatasetEditorProps) {
               Unavailable connection ({query.connectionId || "none"})
             </option>
           )}
-          {props.connections
-            .filter((c) => c.kind === "graphql")
-            .map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
+          {props.connections.map((c, i) => (
+            <option key={`${c.id}:${i}`} value={c.id}>
+              {c.name}
+            </option>
+          ))}
         </select>
       </label>
       {!connection && (

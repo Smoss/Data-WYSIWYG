@@ -1,3 +1,4 @@
+import { normalizeConnections } from "./connections.js";
 import { reconcileGraphQLCache } from "./queryState.js";
 import { GRAPHQL_STARTER } from "./graphql.js";
 import { widgetTypes, isFilterWidgetType } from "@data-wysiwyg/document";
@@ -26,7 +27,6 @@ import {
   QueryDatasetEditor,
   QuerySessionContext,
   createQuerySession,
-  connectionError,
   type Connection,
 } from "./QueryDatasetEditor.js";
 import { DashboardCanvas } from "./Canvas.js";
@@ -65,7 +65,8 @@ export function DashboardEditor({
   useLayoutEffect(() => {
     reconcileGraphQLCache(querySession, value, connections);
   });
-  const configError = connectionError(connections);
+  const availableConnections = normalizeConnections(connections);
+  const configError = availableConnections.error;
   const [tab, setTab] = useState<"dashboard" | "data">("dashboard"),
     [datasetId, setDatasetId] = useState(""),
     [selected, setSelected] = useState("");
@@ -96,7 +97,7 @@ export function DashboardEditor({
     setTab("dashboard");
   }
   function addQueryDataset(kind: "sql" | "graphql") {
-    const connection = connections.find((c) => (c.kind ?? "sql") === kind);
+    const connection = availableConnections[kind][0];
     if (!connection) return;
     const id = uid();
     commit({
@@ -117,7 +118,7 @@ export function DashboardEditor({
                   variables: "{}",
                   transformation: GRAPHQL_STARTER,
                 }
-              : { connectionId: connection.id, sql: "" },
+              : { kind: "sql", connectionId: connection.id, sql: "" },
         },
       ],
     });
@@ -220,7 +221,7 @@ export function DashboardEditor({
             >
               Redo
             </button>
-            {connections.some((c) => c.kind !== "graphql") && (
+            {availableConnections.sql.length > 0 && (
               <button
                 type="button"
                 disabled={!!configError}
@@ -229,7 +230,7 @@ export function DashboardEditor({
                 Database query
               </button>
             )}
-            {connections.some((c) => c.kind === "graphql") && (
+            {availableConnections.graphql.length > 0 && (
               <button
                 type="button"
                 disabled={!!configError}
