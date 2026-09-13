@@ -1,0 +1,26 @@
+[
+  {
+    "id": "mfr-1",
+    "name": "Northline Goods",
+    "locationId": "loc-sea",
+    "website": "https://example.com/northline"
+  },
+  {
+    "id": "mfr-2",
+    "name": "Fieldwork Supply",
+    "locationId": "loc-pdx",
+    "website": "https://example.com/fieldwork"
+  },
+  {
+    "id": "mfr-3",
+    "name": "Sunday Studio",
+    "locationId": "loc-ny",
+    "website": "https://example.com/sunday"
+  },
+  {
+    "id": "mfr-4",
+    "name": "Mesa Workshop",
+    "locationId": "loc-aus",
+    "website": "https://example.com/mesa"
+  }
+]

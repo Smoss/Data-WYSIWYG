@@ -180,3 +180,6 @@ export class EngineClient {
     this.cancel();
   }
 }
+
+export { transformGraphQLResponse } from "./transformation.js";
+export type { TransformationOptions } from "./transformation.js";

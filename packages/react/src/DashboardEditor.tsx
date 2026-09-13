@@ -1,3 +1,5 @@
+import { reconcileGraphQLCache } from "./queryState.js";
+import { GRAPHQL_STARTER } from "./graphql.js";
 import { widgetTypes, isFilterWidgetType } from "@data-wysiwyg/document";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { uid } from "@data-wysiwyg/data";
@@ -7,7 +9,10 @@ import {
   type ExecutionOptions,
   type WidgetType,
 } from "@data-wysiwyg/document";
-import type { WorkerFactory } from "@data-wysiwyg/worker";
+import type {
+  WorkerFactory,
+  TransformationOptions,
+} from "@data-wysiwyg/worker";
 import {
   useDocumentHistory,
   useEngine,
@@ -26,6 +31,7 @@ import {
 } from "./QueryDatasetEditor.js";
 import { DashboardCanvas } from "./Canvas.js";
 export interface DashboardEditorProps extends ControlledProps {
+  transformationOptions?: TransformationOptions;
   connections?: readonly Connection[];
   workerFactory?: WorkerFactory;
   executionOptions?: ExecutionOptions;
@@ -45,6 +51,7 @@ export function DashboardEditor({
   executionOptions,
   slots,
   connections = [],
+  transformationOptions,
 }: DashboardEditorProps) {
   const history = useDocumentHistory(value, onChange);
   const engine = useEngine(value, workerFactory, executionOptions);
@@ -55,6 +62,9 @@ export function DashboardEditor({
       querySession.notify();
     }
   }, [querySession, history.session]);
+  useLayoutEffect(() => {
+    reconcileGraphQLCache(querySession, value, connections);
+  });
   const configError = connectionError(connections);
   const [tab, setTab] = useState<"dashboard" | "data">("dashboard"),
     [datasetId, setDatasetId] = useState(""),
@@ -85,7 +95,9 @@ export function DashboardEditor({
     setSelected(w.id);
     setTab("dashboard");
   }
-  function addQueryDataset() {
+  function addQueryDataset(kind: "sql" | "graphql") {
+    const connection = connections.find((c) => (c.kind ?? "sql") === kind);
+    if (!connection) return;
     const id = uid();
     commit({
       ...value,
@@ -93,10 +105,19 @@ export function DashboardEditor({
         ...value.datasets,
         {
           id,
-          name: "Database query",
+          name: kind === "graphql" ? "GraphQL query" : "Database query",
           kind: "source",
           data: { columns: [], values: {}, rowIds: [] },
-          query: { connectionId: connections[0].id, sql: "" },
+          query:
+            kind === "graphql"
+              ? {
+                  kind: "graphql",
+                  connectionId: connection.id,
+                  query: "query { sales { id region revenue } }",
+                  variables: "{}",
+                  transformation: GRAPHQL_STARTER,
+                }
+              : { connectionId: connection.id, sql: "" },
         },
       ],
     });
@@ -199,13 +220,22 @@ export function DashboardEditor({
             >
               Redo
             </button>
-            {connections.length > 0 && (
+            {connections.some((c) => c.kind !== "graphql") && (
               <button
                 type="button"
                 disabled={!!configError}
-                onClick={addQueryDataset}
+                onClick={() => addQueryDataset("sql")}
               >
                 Database query
+              </button>
+            )}
+            {connections.some((c) => c.kind === "graphql") && (
+              <button
+                type="button"
+                disabled={!!configError}
+                onClick={() => addQueryDataset("graphql")}
+              >
+                GraphQL query
               </button>
             )}
             <FileUpload
@@ -233,7 +263,14 @@ export function DashboardEditor({
                 }}
               >
                 <span>
-                  {d.kind === "source" ? (d.query ? "SQL" : "▦") : "↳"} {d.name}
+                  {d.kind === "source"
+                    ? d.query
+                      ? d.query.kind === "graphql"
+                        ? "GQL"
+                        : "SQL"
+                      : "▦"
+                    : "↳"}{" "}
+                  {d.name}
                 </span>
                 <small>
                   {engine.result?.datasets[d.id]?.length.toLocaleString() ??
@@ -320,6 +357,7 @@ export function DashboardEditor({
                     onChange={commit}
                     datasetId={dataset.id}
                     connections={connections}
+                    transformationOptions={transformationOptions}
                     executionOptions={executionOptions}
                   />
                 )}

@@ -1,3 +1,4 @@
+import { catalogConnection } from "./catalog-connection";
 import { DataFrame, type Connector } from "@data-wysiwyg/data";
 import type { Connection } from "@data-wysiwyg/react";
 
@@ -52,6 +53,33 @@ const connector: Connector = {
     };
   },
 };
+const graphqlConnector: import("@data-wysiwyg/data").GraphQLConnector = {
+  async execute({ query, variables }) {
+    if (!query.includes("sales"))
+      return { errors: [{ message: "The fixture supports the sales field." }] };
+    const rows = [
+      { id: "sale-1", region: "North", revenue: 120 },
+      { id: "sale-2", region: "South", revenue: 80 },
+      { id: "sale-3", region: "North", revenue: 60 },
+    ];
+    return {
+      data: {
+        sales: rows.filter(
+          (row) =>
+            typeof variables.minRevenue !== "number" ||
+            row.revenue >= variables.minRevenue,
+        ),
+      },
+    };
+  },
+};
 export const demoConnections: readonly Connection[] = [
+  {
+    kind: "graphql",
+    id: "demo-graphql",
+    name: "Demo GraphQL (fixture)",
+    connector: graphqlConnector,
+  },
   { id: "demo", name: "Demo connector (fixture)", connector },
+  catalogConnection,
 ];

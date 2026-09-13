@@ -1,0 +1,93 @@
+"""
+Fictional product catalog. All prices and totals are in USD dollars.
+"""
+type Query {
+  products(
+    search: String
+    tagId: ID
+    manufacturerId: ID
+    active: Boolean
+  ): [Product!]!
+  product(id: ID!): Product
+  tags: [Tag!]!
+  tag(id: ID!): Tag
+  stores: [Store!]!
+  store(id: ID!): Store
+  manufacturers: [Manufacturer!]!
+  manufacturer(id: ID!): Manufacturer
+  locations: [Location!]!
+  location(id: ID!): Location
+  transactions(storeId: ID): [Transaction!]!
+  transaction(id: ID!): Transaction
+  sales(storeId: ID, productId: ID, minTotal: Float = 0): [Sale!]!
+  sale(id: ID!): Sale
+}
+type Product {
+  id: ID!
+  name: String!
+  sku: String!
+  description: String!
+  price: Float!
+  active: Boolean!
+  manufacturer: Manufacturer!
+  tags: [Tag!]!
+  stores: [Store!]!
+  sales: [Sale!]!
+}
+type Tag {
+  id: ID!
+  name: String!
+  color: String!
+  products: [Product!]!
+}
+type Store {
+  id: ID!
+  name: String!
+  location: Location!
+  products: [Product!]!
+  transactions: [Transaction!]!
+}
+type Manufacturer {
+  id: ID!
+  name: String!
+  website: String!
+  location: Location!
+  products: [Product!]!
+}
+type Location {
+  id: ID!
+  name: String!
+  city: String!
+  region: String!
+  country: String!
+  stores: [Store!]!
+  manufacturers: [Manufacturer!]!
+}
+enum PaymentMethod {
+  CARD
+  CASH
+  DIGITAL_WALLET
+}
+"""
+A completed checkout, containing individual sale line items.
+"""
+type Transaction {
+  id: ID!
+  store: Store!
+  occurredAt: String!
+  paymentMethod: PaymentMethod!
+  currency: String!
+  sales: [Sale!]!
+  total: Float!
+}
+"""
+One product line in a transaction; quantity may exceed one.
+"""
+type Sale {
+  id: ID!
+  product: Product!
+  transaction: Transaction!
+  quantity: Int!
+  unitPrice: Float!
+  total: Float!
+}

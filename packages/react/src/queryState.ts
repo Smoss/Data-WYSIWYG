@@ -14,10 +14,13 @@ import {
 import type {
   DashboardDocument,
   Dataset,
-  DatasetQuery,
+  SQLDatasetQuery,
+  GraphQLDatasetQuery,
 } from "@data-wysiwyg/document";
 import type {
   Connection,
+  SQLConnection,
+  GraphQLConnection,
   QueryDatasetEditorProps,
 } from "./QueryDatasetEditor.js";
 
@@ -25,6 +28,7 @@ type SchemaEntry = { connector: Connector; promise: Promise<DatabaseSchema> };
 export function createQuerySession() {
   const listeners = new Set<() => void>();
   return {
+    responses: new Map<string, GraphQLCacheEntry>(),
     schemas: new Map<string, SchemaEntry>(),
     generation: 0,
     active: new Set<string>(),
@@ -39,7 +43,7 @@ export function createQuerySession() {
     },
   };
 }
-type QuerySession = ReturnType<typeof createQuerySession>;
+export type QuerySession = ReturnType<typeof createQuerySession>;
 export const QuerySessionContext = createContext<QuerySession | null>(null);
 export function useQueryGeneration(session: QuerySession) {
   return useSyncExternalStore(
@@ -110,14 +114,16 @@ function editorReducer(state: EditorState, action: EditorAction): EditorState {
   }
 }
 
-type Source = Extract<Dataset, { kind: "source" }>;
+type Source = Omit<Extract<Dataset, { kind: "source" }>, "query"> & {
+  query?: SQLDatasetQuery;
+};
 type Feedback = { error?: string; notice?: string };
 type EditorInputs = Pick<
   QueryDatasetEditorProps,
   "value" | "onChange" | "datasetId" | "executionOptions"
 > & {
   source?: Source;
-  connection?: Connection;
+  connection?: SQLConnection;
 };
 export function useQueryEditorState(
   session: QuerySession,
@@ -224,12 +230,15 @@ export function useQueryEditorState(
       ...current.inputs,
       value: next,
       source: next.datasets.find(
-        (d): d is Source => d.id === inputs.datasetId && d.kind === "source",
+        (d): d is Source =>
+          d.id === inputs.datasetId &&
+          d.kind === "source" &&
+          d.query?.kind !== "graphql",
       ),
     };
     current.inputs.onChange(next);
   }
-  function updateQuery(query: DatasetQuery) {
+  function updateQuery(query: SQLDatasetQuery) {
     const current = request.current.inputs;
     if (!current.source) return;
     request.current.token++;
@@ -317,4 +326,40 @@ export function useQueryEditorState(
     refreshSchema,
     run,
   };
+}
+
+export interface GraphQLCacheEntry {
+  generation: number;
+  connector: GraphQLConnection["connector"];
+  key: string;
+  responseJSON: string;
+  fetchedAt: string;
+}
+export function graphqlRequestKey(query: GraphQLDatasetQuery) {
+  return JSON.stringify([
+    query.connectionId,
+    query.query,
+    query.variables,
+    query.operationName ?? "",
+  ]);
+}
+/** Reconcile all datasets, including those whose editor is currently hidden. */
+export function reconcileGraphQLCache(
+  session: QuerySession,
+  value: DashboardDocument,
+  connections: readonly Connection[],
+) {
+  for (const [id, entry] of session.responses) {
+    const dataset = value.datasets.find((d) => d.id === id);
+    const query = dataset?.kind === "source" ? dataset.query : undefined;
+    const connection = connections.find((c) => c.id === query?.connectionId);
+    if (
+      entry.generation !== session.generation ||
+      query?.kind !== "graphql" ||
+      entry.key !== graphqlRequestKey(query) ||
+      connection?.kind !== "graphql" ||
+      entry.connector !== connection.connector
+    )
+      session.responses.delete(id);
+  }
 }

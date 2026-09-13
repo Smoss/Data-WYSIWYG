@@ -1,0 +1,66 @@
+[
+  {
+    "id": "store-1",
+    "name": "Common Goods \u00b7 SoHo",
+    "locationId": "loc-ny",
+    "productIds": [
+      "prd-02",
+      "prd-03",
+      "prd-04",
+      "prd-06",
+      "prd-07",
+      "prd-08",
+      "prd-10",
+      "prd-11",
+      "prd-12"
+    ]
+  },
+  {
+    "id": "store-2",
+    "name": "Common Goods \u00b7 Boston",
+    "locationId": "loc-bos",
+    "productIds": [
+      "prd-01",
+      "prd-02",
+      "prd-03",
+      "prd-05",
+      "prd-06",
+      "prd-07",
+      "prd-09",
+      "prd-10",
+      "prd-11"
+    ]
+  },
+  {
+    "id": "store-3",
+    "name": "Common Goods \u00b7 Austin",
+    "locationId": "loc-aus",
+    "productIds": [
+      "prd-01",
+      "prd-02",
+      "prd-04",
+      "prd-05",
+      "prd-06",
+      "prd-08",
+      "prd-09",
+      "prd-10",
+      "prd-12"
+    ]
+  },
+  {
+    "id": "store-4",
+    "name": "Common Goods \u00b7 Seattle",
+    "locationId": "loc-sea",
+    "productIds": [
+      "prd-01",
+      "prd-03",
+      "prd-04",
+      "prd-05",
+      "prd-07",
+      "prd-08",
+      "prd-09",
+      "prd-11",
+      "prd-12"
+    ]
+  }
+]

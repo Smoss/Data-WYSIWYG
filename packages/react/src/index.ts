@@ -18,4 +18,8 @@ export { QueryDatasetEditor } from "./QueryDatasetEditor.js";
 export type {
   QueryDatasetEditorProps,
   Connection,
+  SQLConnection,
+  GraphQLConnection,
 } from "./QueryDatasetEditor.js";
+
+export type { TransformationOptions } from "@data-wysiwyg/worker";

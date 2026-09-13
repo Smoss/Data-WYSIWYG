@@ -1,0 +1,32 @@
+[
+  {
+    "id": "tag-1",
+    "name": "Outdoor",
+    "color": "#0d9488"
+  },
+  {
+    "id": "tag-2",
+    "name": "Home",
+    "color": "#b45309"
+  },
+  {
+    "id": "tag-3",
+    "name": "Travel",
+    "color": "#4338ca"
+  },
+  {
+    "id": "tag-4",
+    "name": "Everyday",
+    "color": "#475569"
+  },
+  {
+    "id": "tag-5",
+    "name": "Sustainable",
+    "color": "#15803d"
+  },
+  {
+    "id": "tag-6",
+    "name": "Gift",
+    "color": "#be185d"
+  }
+]

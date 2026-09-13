@@ -33,15 +33,12 @@ import {
   type WidgetType,
 } from "./definitions.js";
 export * from "./definitions.js";
-export interface DatasetQuery {
-  connectionId: string;
-  sql: string;
-  lastRun?: {
-    connectionId: string;
-    sql: string;
-    completedAt: string;
-  };
-}
+import { datasetQuerySchema, type DatasetQuery } from "./queries.js";
+export type {
+  DatasetQuery,
+  SQLDatasetQuery,
+  GraphQLDatasetQuery,
+} from "./queries.js";
 export type Dataset = { id: string; name: string } & (
   | { kind: "source"; data: TableData; query?: DatasetQuery }
   | { kind: "derived"; sourceId: string; steps: Step[] }
@@ -170,19 +167,7 @@ const dataset = z.discriminatedUnion("kind", [
     name: z.string(),
     kind: z.literal("source"),
     data: table,
-    query: z
-      .object({
-        connectionId: z.string(),
-        sql: z.string(),
-        lastRun: z
-          .object({
-            connectionId: z.string().min(1),
-            sql: z.string().min(1),
-            completedAt: z.string().datetime(),
-          })
-          .optional(),
-      })
-      .optional(),
+    query: datasetQuerySchema.optional(),
   }),
   z.object({
     id: z.string().min(1),

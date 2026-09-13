@@ -15,10 +15,12 @@
     "./runtime": "./dist/runtime.js"
   },
   "scripts": {
-    "build": "tsup src/index.ts src/runtime.ts --format esm --dts --clean"
+    "build": "tsup src/index.ts src/runtime.ts src/transformation-worker.ts --format esm --dts --clean && node ../../scripts/copy-transformation-wasm.mjs"
   },
   "dependencies": {
     "@data-wysiwyg/data": "workspace:*",
-    "@data-wysiwyg/document": "workspace:*"
+    "@data-wysiwyg/document": "workspace:*",
+    "@jitl/quickjs-wasmfile-release-sync": "^0.32.0",
+    "quickjs-emscripten-core": "^0.32.0"
   }
 }

@@ -1,0 +1,159 @@
+[
+  {
+    "id": "prd-01",
+    "name": "Trail Bottle",
+    "sku": "NL-001",
+    "priceCents": 2800,
+    "manufacturerId": "mfr-1",
+    "tagIds": [
+      "tag-1",
+      "tag-3",
+      "tag-5"
+    ],
+    "description": "Trail Bottle from Northline Goods. A fictional product for catalog testing.",
+    "active": true
+  },
+  {
+    "id": "prd-02",
+    "name": "Daypack",
+    "sku": "NL-002",
+    "priceCents": 8900,
+    "manufacturerId": "mfr-1",
+    "tagIds": [
+      "tag-1",
+      "tag-3"
+    ],
+    "description": "Daypack from Northline Goods. A fictional product for catalog testing.",
+    "active": true
+  },
+  {
+    "id": "prd-03",
+    "name": "Camp Blanket",
+    "sku": "NL-003",
+    "priceCents": 6400,
+    "manufacturerId": "mfr-1",
+    "tagIds": [
+      "tag-1",
+      "tag-6"
+    ],
+    "description": "Camp Blanket from Northline Goods. A fictional product for catalog testing.",
+    "active": true
+  },
+  {
+    "id": "prd-04",
+    "name": "Canvas Tote",
+    "sku": "FW-001",
+    "priceCents": 3200,
+    "manufacturerId": "mfr-2",
+    "tagIds": [
+      "tag-4",
+      "tag-5"
+    ],
+    "description": "Canvas Tote from Fieldwork Supply. A fictional product for catalog testing.",
+    "active": true
+  },
+  {
+    "id": "prd-05",
+    "name": "Pocket Notebook",
+    "sku": "FW-002",
+    "priceCents": 1200,
+    "manufacturerId": "mfr-2",
+    "tagIds": [
+      "tag-4",
+      "tag-6"
+    ],
+    "description": "Pocket Notebook from Fieldwork Supply. A fictional product for catalog testing.",
+    "active": true
+  },
+  {
+    "id": "prd-06",
+    "name": "Desk Organizer",
+    "sku": "FW-003",
+    "priceCents": 4500,
+    "manufacturerId": "mfr-2",
+    "tagIds": [
+      "tag-2",
+      "tag-5"
+    ],
+    "description": "Desk Organizer from Fieldwork Supply. A fictional product for catalog testing.",
+    "active": true
+  },
+  {
+    "id": "prd-07",
+    "name": "Stoneware Mug",
+    "sku": "SS-001",
+    "priceCents": 2400,
+    "manufacturerId": "mfr-3",
+    "tagIds": [
+      "tag-2",
+      "tag-6"
+    ],
+    "description": "Stoneware Mug from Sunday Studio. A fictional product for catalog testing.",
+    "active": true
+  },
+  {
+    "id": "prd-08",
+    "name": "Linen Throw",
+    "sku": "SS-002",
+    "priceCents": 7800,
+    "manufacturerId": "mfr-3",
+    "tagIds": [
+      "tag-2",
+      "tag-5"
+    ],
+    "description": "Linen Throw from Sunday Studio. A fictional product for catalog testing.",
+    "active": false
+  },
+  {
+    "id": "prd-09",
+    "name": "Soy Candle",
+    "sku": "SS-003",
+    "priceCents": 2200,
+    "manufacturerId": "mfr-3",
+    "tagIds": [
+      "tag-2",
+      "tag-6"
+    ],
+    "description": "Soy Candle from Sunday Studio. A fictional product for catalog testing.",
+    "active": true
+  },
+  {
+    "id": "prd-10",
+    "name": "Leather Wallet",
+    "sku": "MW-001",
+    "priceCents": 5800,
+    "manufacturerId": "mfr-4",
+    "tagIds": [
+      "tag-4",
+      "tag-6"
+    ],
+    "description": "Leather Wallet from Mesa Workshop. A fictional product for catalog testing.",
+    "active": true
+  },
+  {
+    "id": "prd-11",
+    "name": "Key Clip",
+    "sku": "MW-002",
+    "priceCents": 1800,
+    "manufacturerId": "mfr-4",
+    "tagIds": [
+      "tag-3",
+      "tag-4"
+    ],
+    "description": "Key Clip from Mesa Workshop. A fictional product for catalog testing.",
+    "active": true
+  },
+  {
+    "id": "prd-12",
+    "name": "Travel Pouch",
+    "sku": "MW-003",
+    "priceCents": 3600,
+    "manufacturerId": "mfr-4",
+    "tagIds": [
+      "tag-3",
+      "tag-6"
+    ],
+    "description": "Travel Pouch from Mesa Workshop. A fictional product for catalog testing.",
+    "active": true
+  }
+]

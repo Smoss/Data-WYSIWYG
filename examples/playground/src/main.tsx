@@ -1,3 +1,5 @@
+import { CatalogApp } from "./CatalogApp";
+import { catalogDocument } from "./catalog-document";
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -71,7 +73,11 @@ function download(text: string, name: string, type = "application/json") {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function App() {
-  const state = useDashboardState(gdpDocument);
+  const state = useDashboardState(() =>
+    new URLSearchParams(window.location.search).get("example") === "catalog"
+      ? catalogDocument()
+      : gdpDocument(),
+  );
   const persistence = useSavedDashboard(state.value, state.onChange);
   const [connectionsEnabled, setConnectionsEnabled] = useState(true);
   const [view, setView] = useState(false),
@@ -87,13 +93,41 @@ function App() {
             <em>Edit it. See it.</em>
           </h1>
           <p>
-            Select a chart to customize it. Edit values in Datasets, or preview your dashboard.
+            Select a chart to customize it. Edit values in Datasets, or preview
+            your dashboard.
           </p>
         </div>
         <div className="example-actions">
-          <label><input type="checkbox" checked={connectionsEnabled} onChange={(e) => setConnectionsEnabled(e.target.checked)} />Enable demo connector</label>
-          <button onClick={() => { if (persistence.replace(gdpDocument(), "U.S. GDP")) setView(false); }}>Load U.S. GDP</button>
-          <button onClick={() => persistence.replace(sample(), "Monthly revenue")}>Load example</button>
+          <label>
+            <input
+              type="checkbox"
+              checked={connectionsEnabled}
+              onChange={(e) => setConnectionsEnabled(e.target.checked)}
+            />
+            Enable demo connector
+          </label>
+          <a href="/catalog">Product catalog ↗</a>
+          <button
+            onClick={() => {
+              if (persistence.replace(catalogDocument(), "Catalog sales"))
+                setView(false);
+            }}
+          >
+            Load catalog sales
+          </button>
+          <button
+            onClick={() => {
+              if (persistence.replace(gdpDocument(), "U.S. GDP"))
+                setView(false);
+            }}
+          >
+            Load U.S. GDP
+          </button>
+          <button
+            onClick={() => persistence.replace(sample(), "Monthly revenue")}
+          >
+            Load example
+          </button>
           <button
             onClick={() => {
               if (persistence.replace(createDocument())) setView(false);
@@ -119,7 +153,11 @@ function App() {
               onChange={async (e) => {
                 try {
                   const f = e.target.files?.[0];
-                  if (f) persistence.replace(deserializeDocument(await f.text()), f.name.replace(/\.json$/i, ""));
+                  if (f)
+                    persistence.replace(
+                      deserializeDocument(await f.text()),
+                      f.name.replace(/\.json$/i, ""),
+                    );
                   setError("");
                 } catch (e) {
                   setError((e as Error).message);
@@ -130,11 +168,36 @@ function App() {
         </div>
       </header>
       {persistence.controls}
-      <aside className="source-note">
-        <strong>U.S. GDP dataset · 1929–2025</strong>
-        <span>Annual nominal GDP, in trillions of current U.S. dollars. Not adjusted for inflation.</span>
-        <span>Original data: <a href="https://fred.stlouisfed.org/series/GDPA" target="_blank" rel="noreferrer">BEA via FRED · GDPA ↗</a> · updated April 9, 2026. Bundled snapshot; edits are local.</span>
-      </aside>
+      {state.value.datasets.some((d) => d.id === "catalog-sales") ? (
+        <aside className="source-note">
+          <strong>Product catalog · live local GraphQL</strong>
+          <span>
+            Open Datasets → Catalog sales and click Run to fetch 38 individual
+            sales. Edit the transformation, then Apply transformation to reuse
+            the response.
+          </span>
+          <a href="/catalog">Browse all seven collections ↗</a>
+        </aside>
+      ) : (
+        <aside className="source-note">
+          <strong>U.S. GDP dataset · 1929–2025</strong>
+          <span>
+            Annual nominal GDP, in trillions of current U.S. dollars. Not
+            adjusted for inflation.
+          </span>
+          <span>
+            Original data:{" "}
+            <a
+              href="https://fred.stlouisfed.org/series/GDPA"
+              target="_blank"
+              rel="noreferrer"
+            >
+              BEA via FRED · GDPA ↗
+            </a>{" "}
+            · updated April 9, 2026. Bundled snapshot; edits are local.
+          </span>
+        </aside>
+      )}
       {error && <p role="alert">{error}</p>}
       {view ? (
         <DashboardViewer value={state.value} />
@@ -173,6 +236,6 @@ function App() {
 }
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <App />
+    {window.location.pathname === "/catalog" ? <CatalogApp /> : <App />}
   </React.StrictMode>,
 );

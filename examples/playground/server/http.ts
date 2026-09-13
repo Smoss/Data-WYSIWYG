@@ -1,3 +1,4 @@
+import { executeCatalog } from "../catalog/api.js";
 import { createServer, type IncomingMessage } from "node:http";
 import {
   validateDashboardRecords,
@@ -34,6 +35,22 @@ export function createDashboardServer(store: DashboardStore) {
         return;
       }
       const path = new URL(request.url ?? "/", "http://localhost").pathname;
+      if (path === "/api/catalog/graphql") {
+        if (request.method !== "POST") {
+          send(405, { error: "Use POST with a GraphQL JSON request." });
+          return;
+        }
+        try {
+          if (!request.headers["content-type"]?.startsWith("application/json"))
+            throw new Error("Expected application/json");
+          send(200, await executeCatalog(await body(request)));
+        } catch (error) {
+          send(400, {
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+        return;
+      }
       if (path === "/api/dashboards" && request.method === "GET") {
         send(200, await store.list());
         return;

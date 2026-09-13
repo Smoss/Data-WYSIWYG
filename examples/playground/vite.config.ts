@@ -1,7 +1,11 @@
 import { defineConfig } from "vite";
 const proxy = {
-  "/api/dashboards": {
+  "/api": {
     target: `http://127.0.0.1:${process.env.DASHBOARD_API_PORT ?? 5174}`,
   },
 };
-export default defineConfig({ server: { proxy }, preview: { proxy } });
+export default defineConfig({
+  worker: { format: "es" },
+  server: { proxy },
+  preview: { proxy },
+});

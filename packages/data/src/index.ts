@@ -32,6 +32,23 @@ export interface Connector {
   query(sql: string): Promise<TableData>;
   discoverSchema(): Promise<DatabaseSchema>;
 }
+/** JSON values crossing the host/guest boundary. */
+export type JSONValue =
+  null | boolean | number | string | JSONValue[] | { [key: string]: JSONValue };
+export interface GraphQLRequest {
+  query: string;
+  variables: Record<string, JSONValue>;
+  operationName?: string;
+}
+export interface GraphQLResponse {
+  data?: { [key: string]: JSONValue } | null;
+  errors?: Array<{ message: string; [key: string]: JSONValue }>;
+  extensions?: { [key: string]: JSONValue };
+}
+/** Host owns authentication, transport, pagination and request limits. */
+export interface GraphQLConnector {
+  execute(request: GraphQLRequest): Promise<GraphQLResponse>;
+}
 export interface DatabaseSchema {
   tables: DatabaseTable[];
 }
@@ -186,9 +203,12 @@ export class DataFrame {
               c.type,
             );
           } catch (e) {
-            throw new Error(`Row ${i + 1}, ${c.name}: ${(e as Error).message}`, {
-              cause: e,
-            });
+            throw new Error(
+              `Row ${i + 1}, ${c.name}: ${(e as Error).message}`,
+              {
+                cause: e,
+              },
+            );
           }
         }),
       ]),
