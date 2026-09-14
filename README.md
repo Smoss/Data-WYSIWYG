@@ -443,3 +443,11 @@ The catalog API starts with the existing local dashboard API, using
 `pnpm build && pnpm preview` serves the catalog at port 4173. The static fixture
 connector remains available alongside the new **Product catalog · local GraphQL**
 HTTP connector.
+
+## Cube catalog service
+
+The [Cube demo](examples/playground/cube/README.md) exposes the GraphQL catalog's
+same JSON fixtures through a real Cube Core instance backed by PostgreSQL.
+Run `pnpm dev:cube` with Docker running, then `pnpm test:cube` to verify results
+against GraphQL. The API runs at `http://127.0.0.1:4000/cubejs-api/v1`.
+This supplies the data service for the planned visual Cube connection.

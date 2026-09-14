@@ -1,0 +1,25 @@
+cubes:
+  - name: store_products
+    sql_table: catalog.store_products
+    joins:
+      - name: stores
+        relationship: many_to_one
+        sql: "{CUBE}.store_id = {stores.id}"
+      - name: products
+        relationship: many_to_one
+        sql: "{CUBE}.product_id = {products.id}"
+    measures:
+      - name: count
+        type: count
+    dimensions:
+      - name: id
+        sql: id
+        type: string
+        primary_key: true
+        public: true
+      - name: store_id
+        sql: store_id
+        type: string
+      - name: product_id
+        sql: product_id
+        type: string

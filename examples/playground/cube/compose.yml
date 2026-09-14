@@ -1,0 +1,37 @@
+name: data-wysiwyg-catalog-cube
+services:
+  postgres:
+    image: postgres:17.6-alpine
+    environment:
+      POSTGRES_DB: catalog
+      POSTGRES_USER: catalog_admin
+      POSTGRES_PASSWORD: catalog-local-admin
+    volumes:
+      - catalog-data:/var/lib/postgresql/data
+      - ../catalog/data:/fixtures:ro
+      - ./seed.sql:/docker-entrypoint-initdb.d/seed.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U catalog_admin -d catalog"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  cube:
+    image: cubejs/cube@sha256:6085f417977df5a18380dd2a1fdbd30435efed0d26e906b44d148b2fdcc3bbe9
+    ports:
+      - "127.0.0.1:4000:4000"
+    environment:
+      CUBEJS_DEV_MODE: "true"
+      CUBEJS_DB_TYPE: postgres
+      CUBEJS_DB_HOST: postgres
+      CUBEJS_DB_NAME: catalog
+      CUBEJS_DB_USER: cube_reader
+      CUBEJS_DB_PASS: catalog-local-reader
+      CUBEJS_API_SECRET: catalog-local-development-only
+      CUBEJS_TELEMETRY: "false"
+    volumes:
+      - ./model:/cube/conf/model:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+volumes:
+  catalog-data:
