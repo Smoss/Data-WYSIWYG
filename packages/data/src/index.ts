@@ -49,6 +49,21 @@ export interface GraphQLResponse {
 export interface GraphQLConnector {
   execute(request: GraphQLRequest): Promise<GraphQLResponse>;
 }
+/** Host-owned MCP tool execution. Host owns transport, auth and tool access. */
+export interface MCPRequest {
+  name: string;
+  arguments: Record<string, JSONValue>;
+}
+/** Full JSON tool result, including structuredContent and content blocks. */
+export interface MCPResponse {
+  content: Array<{ type: string; [key: string]: JSONValue }>;
+  structuredContent?: JSONValue;
+  isError?: boolean;
+  [key: string]: JSONValue | undefined;
+}
+export interface MCPConnector {
+  execute(request: MCPRequest): Promise<MCPResponse>;
+}
 export interface DatabaseSchema {
   tables: DatabaseTable[];
 }

@@ -1,6 +1,6 @@
 import type { SQLDatasetQuery } from "@data-wysiwyg/document";
 import type { TransformationOptions } from "@data-wysiwyg/worker";
-import { GraphQLDatasetEditor } from "./GraphQLDatasetEditor.js";
+import { JSONDatasetEditor } from "./JSONDatasetEditor.js";
 import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   groupConnections,
@@ -12,7 +12,7 @@ import {
   createQuerySession,
   QuerySessionContext,
   useQueryEditorState,
-  reconcileGraphQLCache,
+  reconcileJSONCache,
 } from "./queryState.js";
 export { createQuerySession, QuerySessionContext } from "./queryState.js";
 
@@ -20,6 +20,7 @@ export type {
   Connection,
   SQLConnection,
   GraphQLConnection,
+  MCPConnection,
 } from "./connections.js";
 export { connectionError } from "./connections.js";
 export interface QueryDatasetEditorProps extends ControlledProps {
@@ -49,7 +50,7 @@ export function QueryDatasetEditor(props: QueryDatasetEditorProps) {
   const sharedSession = useContext(QuerySessionContext);
   const session = sharedSession ?? localSession;
   useLayoutEffect(() => {
-    reconcileGraphQLCache(session, props.value, props.connections);
+    reconcileJSONCache(session, props.value, props.connections);
   });
   const dataset = props.value.datasets.find((d) => d.id === props.datasetId);
   const connections = groupConnections(props.connections);
@@ -81,9 +82,17 @@ export function QueryDatasetEditor(props: QueryDatasetEditorProps) {
             connections={connections.sql}
           />
         );
+      case "mcp":
+        return (
+          <JSONDatasetEditor
+            key={props.datasetId}
+            {...editorProps}
+            connections={connections.mcp}
+          />
+        );
       case "graphql":
         return (
-          <GraphQLDatasetEditor
+          <JSONDatasetEditor
             key={props.datasetId}
             {...editorProps}
             connections={connections.graphql}

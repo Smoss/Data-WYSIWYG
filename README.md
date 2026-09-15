@@ -451,3 +451,47 @@ same JSON fixtures through a real Cube Core instance backed by PostgreSQL.
 Run `pnpm dev:cube` with Docker running, then `pnpm test:cube` to verify results
 against GraphQL. The API runs at `http://127.0.0.1:4000/cubejs-api/v1`.
 This supplies the data service for the planned visual Cube connection.
+
+## MCP datasets
+
+MCP follows the GraphQL connector idiom: the host executes a request, and saved
+JavaScript transforms the full JSON response into `TableData` using `response`.
+Register a stable host-owned connection:
+
+```ts
+import type { MCPConnector } from "@data-wysiwyg/data";
+import type { Connection } from "@data-wysiwyg/react";
+
+declare const mcpConnector: MCPConnector;
+const connections: readonly Connection[] = [
+  { kind: "mcp", id: "tools", name: "Analytics tools", connector: mcpConnector },
+];
+```
+
+`MCPConnector.execute({ name, arguments })` returns the full MCP tool result,
+including `content`, optional `structuredContent`, and optional `isError`. The host
+owns the MCP client, transport, authentication, tool access, pagination, and limits.
+For an existing MCP client, implement `execute` by delegating to its `callTool`.
+The editor does not discover tools or connect directly to servers.
+
+Select **MCP tool**, enter **Tool name** and **Arguments (JSON)**, and write a
+synchronous JavaScript transformation returning `TableData`. For example, use
+`response.structuredContent.sales` with the sales transformation above, or parse
+an appropriate text content block in your transformation. The full JSON result
+is available; no automatic table inference is performed. The playground includes
+a **Demo MCP (fixture)** connection with a `sales` tool and optional `minRevenue`
+argument.
+
+**Run / Refresh** executes and transforms. **Apply transformation** reuses the
+latest accepted response without executing again. Editing the tool, arguments,
+or connection invalidates that response; editing only JavaScript preserves it.
+MCP uses the same cache lifecycle, execution limits, stable-column requirements,
+and snapshot behavior as GraphQL. Tool results with `isError: true`, malformed
+responses, and transformation failures preserve the last successful snapshot.
+There is no automatic execution on edit, load, undo, redo, or view.
+
+`MCPDatasetQuery` stores `kind: "mcp"`, `connectionId`, `tool`, `arguments` as draft
+JSON text, and `transformation`. Successful provenance includes the executed
+fields, `fetchedAt`, and `completedAt`. Documents and connector-usage records retain
+unfinished drafts and snapshots; raw responses, clients, and credentials are not
+serialized. Snapshots remain usable with an unavailable connection.

@@ -12,10 +12,12 @@ import type {
   Dataset,
   SQLDatasetQuery,
   GraphQLDatasetQuery,
+  MCPDatasetQuery,
 } from "@data-wysiwyg/document";
 import type {
   Connection,
   GraphQLConnection,
+  MCPConnection,
   QueryDatasetEditorProps,
 } from "./QueryDatasetEditor.js";
 
@@ -23,7 +25,7 @@ type SchemaEntry = { connector: Connector; promise: Promise<DatabaseSchema> };
 export function createQuerySession() {
   const listeners = new Set<() => void>();
   return {
-    responses: new Map<string, GraphQLCacheEntry>(),
+    responses: new Map<string, JSONCacheEntry>(),
     schemas: new Map<string, SchemaEntry>(),
     generation: 0,
     active: new Set<string>(),
@@ -265,15 +267,23 @@ export function useQueryEditorState(
   };
 }
 
-export interface GraphQLCacheEntry {
+export interface JSONCacheEntry {
   generation: number;
-  connector: GraphQLConnection["connector"];
+  connector: GraphQLConnection["connector"] | MCPConnection["connector"];
   key: string;
   responseJSON: string;
   fetchedAt: string;
 }
-export function graphqlRequestKey(query: GraphQLDatasetQuery) {
+export function jsonRequestKey(query: GraphQLDatasetQuery | MCPDatasetQuery) {
+  if (query.kind === "mcp")
+    return JSON.stringify([
+      "mcp",
+      query.connectionId,
+      query.tool,
+      query.arguments,
+    ]);
   return JSON.stringify([
+    query.kind,
     query.connectionId,
     query.query,
     query.variables,
@@ -281,7 +291,7 @@ export function graphqlRequestKey(query: GraphQLDatasetQuery) {
   ]);
 }
 /** Reconcile all datasets, including those whose editor is currently hidden. */
-export function reconcileGraphQLCache(
+export function reconcileJSONCache(
   session: QuerySession,
   value: DashboardDocument,
   connections: readonly Connection[],
@@ -292,9 +302,9 @@ export function reconcileGraphQLCache(
     const connection = connections.find((c) => c.id === query?.connectionId);
     if (
       entry.generation !== session.generation ||
-      query?.kind !== "graphql" ||
-      entry.key !== graphqlRequestKey(query) ||
-      connection?.kind !== "graphql" ||
+      (query?.kind !== "graphql" && query?.kind !== "mcp") ||
+      entry.key !== jsonRequestKey(query) ||
+      connection?.kind !== query.kind ||
       entry.connector !== connection.connector
     )
       session.responses.delete(id);

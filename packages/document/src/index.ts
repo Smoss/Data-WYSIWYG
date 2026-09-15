@@ -38,6 +38,7 @@ export type {
   DatasetQuery,
   SQLDatasetQuery,
   GraphQLDatasetQuery,
+  MCPDatasetQuery,
 } from "./queries.js";
 export type Dataset = { id: string; name: string } & (
   | { kind: "source"; data: TableData; query?: DatasetQuery }

@@ -7,7 +7,7 @@ import {
 export type { TransformationOptions } from "./transformation-options.js";
 
 /** Every invocation uses a disposable worker and a fresh, bounded guest. */
-export function transformGraphQLResponse(
+export function transformJSONResponse(
   source: string,
   responseJSON: string,
   options: TransformationOptions = {},
@@ -57,3 +57,6 @@ export function transformGraphQLResponse(
     }
   });
 }
+
+/** Backward-compatible name for the shared JSON transformation runtime. */
+export const transformGraphQLResponse = transformJSONResponse;

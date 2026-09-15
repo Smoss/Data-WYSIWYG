@@ -73,7 +73,30 @@ const graphqlConnector: import("@data-wysiwyg/data").GraphQLConnector = {
     };
   },
 };
+/** Deterministic MCP result fixture; a real host delegates execute to its MCP client. */
+const mcpConnector: import("@data-wysiwyg/data").MCPConnector = {
+  async execute({ name, arguments: args }) {
+    if (name !== "sales")
+      return {
+        isError: true,
+        content: [
+          { type: "text", text: "The fixture supports the sales tool." },
+        ],
+      };
+    const response = await graphqlConnector.execute({
+      query: "{ sales }",
+      variables: args,
+    });
+    return { content: [], structuredContent: response.data ?? null };
+  },
+};
 export const demoConnections: readonly Connection[] = [
+  {
+    kind: "mcp",
+    id: "demo-mcp",
+    name: "Demo MCP (fixture)",
+    connector: mcpConnector,
+  },
   {
     kind: "graphql",
     id: "demo-graphql",
