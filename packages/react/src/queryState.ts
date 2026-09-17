@@ -1,11 +1,7 @@
-import {
-  createContext,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useReducer,
-  useSyncExternalStore,
-} from "react";
+import { useQueryExecution } from "./useQueryExecution.js";
+export { useQueryGeneration } from "./useQueryExecution.js";
+import type { SQLConnection } from "./connections.js";
+import { createContext, useEffect, useLayoutEffect, useReducer } from "react";
 import {
   DataFrame,
   type Connector,
@@ -14,10 +10,12 @@ import {
 import type {
   DashboardDocument,
   Dataset,
-  DatasetQuery,
+  SQLDatasetQuery,
+  GraphQLDatasetQuery,
 } from "@data-wysiwyg/document";
 import type {
   Connection,
+  GraphQLConnection,
   QueryDatasetEditorProps,
 } from "./QueryDatasetEditor.js";
 
@@ -25,6 +23,7 @@ type SchemaEntry = { connector: Connector; promise: Promise<DatabaseSchema> };
 export function createQuerySession() {
   const listeners = new Set<() => void>();
   return {
+    responses: new Map<string, GraphQLCacheEntry>(),
     schemas: new Map<string, SchemaEntry>(),
     generation: 0,
     active: new Set<string>(),
@@ -39,15 +38,8 @@ export function createQuerySession() {
     },
   };
 }
-type QuerySession = ReturnType<typeof createQuerySession>;
+export type QuerySession = ReturnType<typeof createQuerySession>;
 export const QuerySessionContext = createContext<QuerySession | null>(null);
-export function useQueryGeneration(session: QuerySession) {
-  return useSyncExternalStore(
-    session.subscribe,
-    () => session.generation,
-    () => 0,
-  );
-}
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 type SchemaState =
@@ -60,7 +52,6 @@ type EditorState = {
   search: string;
   schema: SchemaState;
   schemaRevision: number;
-  feedback: Feedback;
 };
 type EditorAction =
   | { type: "draftSynced" | "draftChanged" | "queryChanged"; sql: string }
@@ -68,10 +59,7 @@ type EditorAction =
   | { type: "schemaRequested"; connected: boolean }
   | { type: "schemaLoaded"; data: DatabaseSchema }
   | { type: "schemaFailed"; error: string }
-  | { type: "schemaRefreshRequested" }
-  | { type: "inputsChanged" | "queryStarted" }
-  | { type: "querySucceeded"; notice?: string }
-  | { type: "queryFailed"; error: string };
+  | { type: "schemaRefreshRequested" };
 function editorReducer(state: EditorState, action: EditorAction): EditorState {
   switch (action.type) {
     case "draftSynced":
@@ -80,7 +68,7 @@ function editorReducer(state: EditorState, action: EditorAction): EditorState {
         : { ...state, draft: action.sql };
     case "draftChanged":
     case "queryChanged":
-      return { ...state, draft: action.sql, feedback: {} };
+      return { ...state, draft: action.sql };
     case "searchChanged":
       return { ...state, search: action.search };
     case "schemaRequested":
@@ -98,68 +86,40 @@ function editorReducer(state: EditorState, action: EditorAction): EditorState {
         schema: { status: "loading" },
         schemaRevision: state.schemaRevision + 1,
       };
-    case "inputsChanged":
-    case "queryStarted":
-      return state.feedback.error || state.feedback.notice
-        ? { ...state, feedback: {} }
-        : state;
-    case "querySucceeded":
-      return { ...state, feedback: { notice: action.notice } };
-    case "queryFailed":
-      return { ...state, feedback: { error: action.error } };
   }
 }
 
-type Source = Extract<Dataset, { kind: "source" }>;
-type Feedback = { error?: string; notice?: string };
+type Source = Omit<Extract<Dataset, { kind: "source" }>, "query"> & {
+  query?: SQLDatasetQuery;
+};
 type EditorInputs = Pick<
   QueryDatasetEditorProps,
   "value" | "onChange" | "datasetId" | "executionOptions"
 > & {
   source?: Source;
-  connection?: Connection;
+  connection?: SQLConnection;
 };
 export function useQueryEditorState(
   session: QuerySession,
   inputs: EditorInputs,
 ) {
-  const generation = useQueryGeneration(session);
-  const pending = useSyncExternalStore(
-    session.subscribe,
-    () => session.active.has(inputs.datasetId),
-    () => false,
+  const execution = useQueryExecution(
+    session,
+    inputs.datasetId,
+    inputs,
+    (input) => [
+      input.source?.query,
+      input.source?.data,
+      input.connection?.connector,
+    ],
   );
+  const { generation, latest: request } = execution;
   const [state, dispatch] = useReducer(editorReducer, {
     draft: inputs.source?.query?.sql ?? "",
     search: "",
     schema: { status: "idle" },
     schemaRevision: 0,
-    feedback: {},
   });
-  const request = useRef({ mounted: false, token: 0, generation, inputs });
-  useLayoutEffect(() => {
-    const current = request.current;
-    const previous = current.inputs;
-    if (
-      previous.source?.query !== inputs.source?.query ||
-      previous.source?.data !== inputs.source?.data ||
-      previous.connection?.connector !== inputs.connection?.connector ||
-      current.generation !== generation
-    ) {
-      current.token++;
-      dispatch({ type: "inputsChanged" });
-    }
-    current.inputs = inputs;
-    current.generation = generation;
-  });
-  useLayoutEffect(() => {
-    request.current.mounted = true;
-    return () => {
-      request.current.mounted = false;
-      request.current.token++;
-    };
-  }, []);
-
   useLayoutEffect(() => {
     dispatch({ type: "draftSynced", sql: inputs.source?.query?.sql ?? "" });
   }, [inputs.source?.query, generation]);
@@ -200,39 +160,42 @@ export function useQueryEditorState(
     dispatch({ type: "searchChanged", search });
   }
   function refreshSchema() {
-    const connection = request.current.inputs.connection;
+    const connection = request.current.connection;
     if (!connection) return;
     session.schemas.delete(connection.id);
     dispatch({ type: "schemaRefreshRequested" });
   }
   function editDraft(sql: string) {
-    const query = request.current.inputs.source?.query;
+    const query = request.current.source?.query;
     if (query) updateQuery({ ...query, sql });
   }
   function saveDraft() {
-    const query = request.current.inputs.source?.query;
+    const query = request.current.source?.query;
     if (query && state.draft !== query.sql)
       updateQuery({ ...query, sql: state.draft });
   }
   function selectConnection(connectionId: string) {
-    const query = request.current.inputs.source?.query;
+    const query = request.current.source?.query;
     if (query) updateQuery({ ...query, sql: state.draft, connectionId });
   }
   function emit(next: DashboardDocument) {
     const current = request.current;
-    current.inputs = {
-      ...current.inputs,
+    request.current = {
+      ...current,
       value: next,
       source: next.datasets.find(
-        (d): d is Source => d.id === inputs.datasetId && d.kind === "source",
+        (d): d is Source =>
+          d.id === inputs.datasetId &&
+          d.kind === "source" &&
+          d.query?.kind === "sql",
       ),
     };
-    current.inputs.onChange(next);
+    request.current.onChange(next);
   }
-  function updateQuery(query: DatasetQuery) {
-    const current = request.current.inputs;
+  function updateQuery(query: SQLDatasetQuery) {
+    const current = request.current;
     if (!current.source) return;
-    request.current.token++;
+    execution.invalidate();
     dispatch({ type: "queryChanged", sql: query.sql });
     emit({
       ...current.value,
@@ -243,26 +206,15 @@ export function useQueryEditorState(
   }
   async function run() {
     saveDraft();
-    const current = request.current.inputs;
+    const current = request.current;
     const { source, connection, datasetId } = current;
     const executed = source?.query;
-    if (!connection || !executed?.sql.trim() || session.active.has(datasetId))
-      return;
-    const token = ++request.current.token;
-    const startedGeneration = session.generation;
-    session.active.add(datasetId);
-    session.notify();
-    dispatch({ type: "queryStarted" });
-    const valid = () =>
-      request.current.mounted &&
-      request.current.token === token &&
-      session.generation === startedGeneration;
-    try {
+    if (!connection || !executed?.sql.trim()) return;
+    await execution.run(async ({ isCurrent }) => {
       const result = await connection.connector.query(executed.sql);
-      if (!valid()) return;
+      if (!isCurrent()) return;
       // Limits belong to the committed host configuration, not the invocation.
-      const maxRows =
-        request.current.inputs.executionOptions?.maxRows ?? 1_000_000;
+      const maxRows = request.current.executionOptions?.maxRows ?? 1_000_000;
       if (result.rowIds.length > maxRows)
         throw new Error(
           `Query result exceeds ${maxRows.toLocaleString()} rows. Narrow your SQL query and run again.`,
@@ -274,7 +226,7 @@ export function useQueryEditorState(
             (next) => next.id === old.id && next.type === old.type,
           ),
       );
-      const latest = request.current.inputs;
+      const latest = request.current;
       emit({
         ...latest.value,
         datasets: latest.value.datasets.map((d) =>
@@ -285,6 +237,7 @@ export function useQueryEditorState(
                 query: {
                   ...executed,
                   lastRun: {
+                    kind: "sql",
                     connectionId: executed.connectionId,
                     sql: executed.sql,
                     completedAt: new Date().toISOString(),
@@ -294,22 +247,15 @@ export function useQueryEditorState(
             : d,
         ),
       });
-      dispatch({
-        type: "querySucceeded",
-        notice: changed.length
-          ? `Output schema changed: ${changed.map((c) => c.name).join(", ")}. Check dependent transformations and widgets.`
-          : undefined,
-      });
-    } catch (error) {
-      if (valid()) dispatch({ type: "queryFailed", error: message(error) });
-    } finally {
-      session.active.delete(datasetId);
-      session.notify();
-    }
+      return changed.length
+        ? `Output schema changed: ${changed.map((c) => c.name).join(", ")}. Check dependent transformations and widgets.`
+        : undefined;
+    });
   }
+
   return {
-    state,
-    pending,
+    state: { ...state, feedback: execution.feedback },
+    pending: execution.pending,
     editDraft,
     saveDraft,
     selectConnection,
@@ -317,4 +263,40 @@ export function useQueryEditorState(
     refreshSchema,
     run,
   };
+}
+
+export interface GraphQLCacheEntry {
+  generation: number;
+  connector: GraphQLConnection["connector"];
+  key: string;
+  responseJSON: string;
+  fetchedAt: string;
+}
+export function graphqlRequestKey(query: GraphQLDatasetQuery) {
+  return JSON.stringify([
+    query.connectionId,
+    query.query,
+    query.variables,
+    query.operationName ?? "",
+  ]);
+}
+/** Reconcile all datasets, including those whose editor is currently hidden. */
+export function reconcileGraphQLCache(
+  session: QuerySession,
+  value: DashboardDocument,
+  connections: readonly Connection[],
+) {
+  for (const [id, entry] of session.responses) {
+    const dataset = value.datasets.find((d) => d.id === id);
+    const query = dataset?.kind === "source" ? dataset.query : undefined;
+    const connection = connections.find((c) => c.id === query?.connectionId);
+    if (
+      entry.generation !== session.generation ||
+      query?.kind !== "graphql" ||
+      entry.key !== graphqlRequestKey(query) ||
+      connection?.kind !== "graphql" ||
+      entry.connector !== connection.connector
+    )
+      session.responses.delete(id);
+  }
 }

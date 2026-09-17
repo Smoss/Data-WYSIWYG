@@ -79,6 +79,9 @@ importers:
       "@data-wysiwyg/worker":
         specifier: workspace:*
         version: link:../../packages/worker
+      graphql:
+        specifier: ^17.0.2
+        version: 17.0.2
       react:
         specifier: ^19.1.0
         version: 19.3.0
@@ -108,6 +111,9 @@ importers:
       "@data-wysiwyg/worker":
         specifier: workspace:*
         version: link:../worker
+      graphql:
+        specifier: ^17.0.2
+        version: 17.0.2
       react:
         specifier: ">=18.3 <20"
         version: 19.3.0
@@ -132,6 +138,12 @@ importers:
       "@data-wysiwyg/document":
         specifier: workspace:*
         version: link:../document
+      "@jitl/quickjs-wasmfile-release-sync":
+        specifier: ^0.32.0
+        version: 0.32.0
+      quickjs-emscripten-core:
+        specifier: ^0.32.0
+        version: 0.32.0
 
 packages:
   "@asamuzakjp/css-color@3.2.0":
@@ -781,6 +793,18 @@ packages:
         integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==,
       }
     engines: { node: ">=18.18" }
+
+  "@jitl/quickjs-ffi-types@0.32.0":
+    resolution:
+      {
+        integrity: sha512-v9T+GQpmk43VDJ7d72sf0Nexhk+ArvtUihW27dy7lqAl0zBObFKtSBBIm5RBjwIhE8VwsPPm9PNuvPvNqLWUEg==,
+      }
+
+  "@jitl/quickjs-wasmfile-release-sync@0.32.0":
+    resolution:
+      {
+        integrity: sha512-BKNDI/TPBfGlLNGYpLrhcDGXmIk4xHm4MRAisOBnOzpXVn9HZWsfmMAc9WMBrAHjvvds6HOikKeaOBKdPdpVrg==,
+      }
 
   "@jridgewell/gen-mapping@0.3.13":
     resolution:
@@ -1887,6 +1911,13 @@ packages:
       }
     engines: { node: ">=18" }
 
+  graphql@17.0.2:
+    resolution:
+      {
+        integrity: sha512-FRWbddMxfkjiB7z+aQDWIR+E34xo9I8c9mtK2RPv8PmMzKRvrdsreHL/Ui/TmwHJfhHChEtsFPyMHKI+xuarQQ==,
+      }
+    engines: { node: ^22.0.0 || ^24.0.0 || ^25.0.0 || >=26.0.0 }
+
   has-flag@4.0.0:
     resolution:
       {
@@ -2333,6 +2364,12 @@ packages:
         integrity: sha512-+Owyggi9IxT1ePKGafcI87ubSmxol6smwJ+RAHDQlx9+9cPwFWDiKFFCPuWhr9ignlGpZ9vDQLw67N4dcTVFEA==,
       }
     engines: { node: ">=20" }
+
+  quickjs-emscripten-core@0.32.0:
+    resolution:
+      {
+        integrity: sha512-QFnPfjFey8EqknSrSxe1hZrf1/8z7/6s1QzGOmKo6++02r7QRRX7ZoyNaZh7JuVjWsVW87KnQrbZqnHkOAzUyg==,
+      }
 
   react-dom@19.3.0:
     resolution:
@@ -3202,6 +3239,12 @@ snapshots:
 
   "@humanwhocodes/retry@0.4.3": {}
 
+  "@jitl/quickjs-ffi-types@0.32.0": {}
+
+  "@jitl/quickjs-wasmfile-release-sync@0.32.0":
+    dependencies:
+      "@jitl/quickjs-ffi-types": 0.32.0
+
   "@jridgewell/gen-mapping@0.3.13":
     dependencies:
       "@jridgewell/sourcemap-codec": 1.6.0
@@ -3859,6 +3902,8 @@ snapshots:
 
   globals@17.12.0: {}
 
+  graphql@17.0.2: {}
+
   has-flag@4.0.0:
     optional: true
 
@@ -4090,6 +4135,10 @@ snapshots:
   qified@0.10.1:
     dependencies:
       hookified: 2.2.0
+
+  quickjs-emscripten-core@0.32.0:
+    dependencies:
+      "@jitl/quickjs-ffi-types": 0.32.0
 
   react-dom@19.3.0(react@19.3.0):
     dependencies:

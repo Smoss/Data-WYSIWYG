@@ -622,3 +622,17 @@
     grid-template-columns: 1fr;
   }
 }
+
+.dw-root .dw-graphql-fields {
+  display: grid;
+  gap: 12px;
+}
+.dw-root .dw-graphql-field {
+  display: grid;
+  gap: 6px;
+}
+.dw-root .dw-graphql-response {
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre;
+}

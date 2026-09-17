@@ -1475,7 +1475,7 @@ const connector: Connector = {
   discoverSchema: discoverDatabase,
 };
 const connections: readonly Connection[] = [
-  { id: &quot;analytics&quot;, name: &quot;Analytics database&quot;, connector },
+  { kind: &quot;sql&quot;, id: &quot;analytics&quot;, name: &quot;Analytics database&quot;, connector },
 ];
 // &lt;DashboardEditor {...state} connections={connections} /&gt;</code></pre>
           </div>
@@ -1523,8 +1523,8 @@ const connections: readonly Connection[] = [
           </p>
           <p>
             Source datasets may carry <code>query: DatasetQuery</code> (document
-            package): draft connectionId and sql, plus optional lastRun
-            containing connectionId, sql, and completedAt. SQL edits commit immediately to the controlled document. Successful runs atomically replace data and record the
+            package): kind: &quot;sql&quot;, draft connectionId and sql, plus optional lastRun
+            containing kind: &quot;sql&quot;, connectionId, sql, and completedAt. SQL edits commit immediately to the controlled document. Successful runs atomically replace data and record the
             executed SQL. Version-1 documents save both drafts and snapshots and
             work without connectors. Older library versions do not understand
             query metadata; existing documents load in the updated library.

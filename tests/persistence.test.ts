@@ -38,22 +38,39 @@ it("reconstructs row order rather than trusting database query ordering", () => 
 });
 it("keeps edited query definitions separate from snapshot provenance", () => {
   const r = records();
-  expect(r.connectorUsages.find((u) => u.datasetId === "query")?.sql).toBe(
-    "SELECT changed",
-  );
-  expect(r.snapshots.find((s) => s.datasetId === "query")?.lastRun?.sql).toBe(
-    "SELECT original",
-  );
+  expect(r.connectorUsages.find((u) => u.datasetId === "query")).toMatchObject({
+    kind: "sql",
+    sql: "SELECT changed",
+  });
+  expect(
+    r.snapshots.find((s) => s.datasetId === "query")?.lastRun,
+  ).toMatchObject({
+    kind: "sql",
+    sql: "SELECT original",
+  });
   r.snapshots = r.snapshots.filter((s) => s.datasetId !== "unrun");
   const d = fromDashboardRecords(r).datasets.find((d) => d.id === "unrun");
   expect(d).toMatchObject({
     data: { columns: [], values: {}, rowIds: [] },
-    query: { connectionId: "", sql: "" },
+    query: { kind: "sql", connectionId: "", sql: "" },
   });
   expect(
     validateDashboardRecords(r).snapshots.some((s) => s.datasetId === "unrun"),
   ).toBe(false);
 });
+
+it.each(["definition", "lastRun"] as const)(
+  "rejects SQL records without an explicit kind on the %s",
+  (part) => {
+    const r = records();
+    const target =
+      part === "definition"
+        ? r.connectorUsages.find((u) => u.datasetId === "query")!
+        : r.snapshots.find((s) => s.datasetId === "query")!.lastRun!;
+    Reflect.deleteProperty(target, "kind");
+    expect(() => fromDashboardRecords(r)).toThrow();
+  },
+);
 it("preserves successful empty results and canonical dates", () => {
   const r = records();
   const s = r.snapshots.find((s) => s.datasetId === "query")!;

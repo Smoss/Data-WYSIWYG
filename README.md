@@ -190,7 +190,7 @@ const connector: Connector = {
   discoverSchema: discoverDatabase,
 };
 const connections: readonly Connection[] = [
-  { id: "analytics", name: "Analytics database", connector },
+  { kind: "sql", id: "analytics", name: "Analytics database", connector },
 ];
 
 // Inside your existing controlled editor host:
@@ -223,7 +223,7 @@ const schema: DatabaseSchema = {
 
 The schema browser groups by catalog/schema, searches table and column names, and displays types, nullability, and descriptions. Discovery is cached per connection ID and connector instance for the editor session; **Refresh schema** reloads it. Discovery failures do not prevent manually entered SQL from running. Browsing does not query rows or generate SQL.
 
-A query dataset is an ordinary source dataset with optional `query: DatasetQuery` metadata (exported from the document package). Metadata stores draft `connectionId` and `sql`, plus optional `lastRun: { connectionId, sql, completedAt }`. SQL edits commit immediately to the controlled document; successful runs atomically update the snapshot and last-run metadata. Exported version-1 documents include both, so they reopen without a connector. Old documents load in the updated library; older library releases do not preserve query metadata. No automatic execution occurs on load, undo, redo, discovery, or dashboard interaction.
+A query dataset is an ordinary source dataset with optional `query: DatasetQuery` metadata (exported from the document package). SQL metadata requires `kind: "sql"` and stores draft `connectionId` and `sql`, plus optional `lastRun: { kind: "sql", connectionId, sql, completedAt }`. SQL edits commit immediately to the controlled document; successful runs atomically update the snapshot and last-run metadata. Exported version-1 documents include both, so they reopen without a connector. No automatic execution occurs on load, undo, redo, discovery, or dashboard interaction.
 
 Query results are read-only in both the dataset grid and `editSourceCell`. Create a derived dataset to transform them locally. Refresh preserves the dataset ID and compatible column bindings, and reports removed or type-changed output columns for repair. A failed run keeps the previous result. Empty successful results keep their columns and differ from an unrun draft. Missing connections disable execution while leaving snapshots usable. `DashboardViewer` needs no connectors.
 
@@ -302,3 +302,144 @@ Unit tests cover dataframe results, immutability, conversion failures, document 
 A 100,000-row × 20-column fixture on Apple M1 Pro, macOS arm64, Node v25.2.1 measured 474 ms construction, 69 ms filtering, and 14 ms grouping in the initial benchmark. Run `pnpm benchmark` for current results; timings vary by hardware and workload and do not measure remote I/O or browser paint time.
 
 Deferred: production database adapters, backend visual execution, accounts, TypeScript sandboxing, Excel, pivots, window functions, collaboration, chart cross-filtering, and Pandas method-for-method compatibility.
+
+## GraphQL datasets and saved JavaScript
+
+Register a host-owned GraphQL connection alongside SQL connections:
+
+```ts
+import type { GraphQLConnector } from "@data-wysiwyg/data";
+import type { Connection } from "@data-wysiwyg/react";
+
+// Your host implements transport, authentication, pagination and request limits.
+declare const graphqlConnector: GraphQLConnector;
+const connections: readonly Connection[] = [
+  { kind: "graphql", id: "api", name: "Analytics API", connector: graphqlConnector },
+];
+```
+
+`GraphQLConnector.execute({ query, variables, operationName })` returns a complete
+GraphQL JSON response. Select **GraphQL query**, edit the query and variables JSON,
+and write a synchronous JavaScript function body using `response`. Return `TableData`:
+
+```js
+const rows = response.data.sales;
+return {
+  columns: [
+    { id: "region", name: "Region", type: "string" },
+    { id: "revenue", name: "Revenue", type: "number" }
+  ],
+  rowIds: rows.map(row => String(row.id)),
+  values: {
+    region: rows.map(row => row.region),
+    revenue: rows.map(row => row.revenue)
+  }
+};
+```
+
+Column IDs must remain stable across runs so transformations and charts retain
+bindings. Row IDs must be unique nonempty strings. Return columns and empty value
+arrays even for zero rows. Column types are `string`, `number`, `boolean`, and
+`datetime`; cells are JSON scalar values or `null`, with dates represented as ISO
+strings. Nested objects, functions, promises, cycles, and nonfinite numbers are
+not valid table cells. The editor does not infer a table from a nested response.
+
+**Run / Refresh** fetches and transforms; **Apply transformation** reuses the latest
+accepted response without fetching. Changing only the JavaScript preserves that
+response. Changing the connection, query, variables, or operation name clears it.
+The cache lasts for the editor session, including dataset switches in the complete
+editor, and is cleared when the host replaces the document. Removing a dataset or
+replacing its connector also clears its response. A standalone editor's cache lasts
+for that component's mounted lifetime.
+
+Only query operations are executable; select an operation name for documents with
+multiple operations. Nonempty GraphQL errors reject the response, including partial
+data. Syntax errors, runtime errors, invalid tables, and exceeded limits preserve
+the last successful snapshot. A transformation failure retains the accepted response
+so the code can be repaired. There is no automatic execution on edit, load, or view.
+
+The document and connector-usage records save query text, variables text (including
+unfinished drafts), optional operation name, and transformation source. Snapshot
+provenance records the exact successful definition, `fetchedAt`, and `completedAt`.
+Raw responses and credentials are never saved. Connections, query definitions, and
+last-run metadata require an explicit `kind: "sql"` or `kind: "graphql"`.
+Consumers of the `DatasetQuery` and `Connection` unions should narrow by `kind`
+before using protocol-specific fields.
+
+JavaScript runs in a fresh QuickJS WebAssembly runtime in a disposable worker. It
+has no network, browser globals, host callbacks, or imports. **Transformation options**
+on `DashboardEditor` and `QueryDatasetEditor` are host-owned and are not saved:
+
+```tsx
+<DashboardEditor
+  {...state}
+  connections={connections}
+  transformationOptions={{ timeoutMs: 5000, memoryLimitBytes: 64 * 1024 * 1024 }}
+/>
+```
+
+The defaults are five seconds (including worker startup) and 64 MiB of total guest
+WebAssembly memory. Memory includes runtime overhead, with a minimum of 16 MiB and
+a maximum of 2 GiB, rounded down to WebAssembly pages. The guest heap is bounded;
+these limits do not bound host-side response fetching, JSON copies, or saved tables.
+The host still owns request/response size limits. The existing `executionOptions.maxRows`
+controls accepted output rows. The worker and WebAssembly are loaded on first use;
+Vite hosts should configure `worker: { format: "es" }`;
+host bundlers must serve the package's worker and `.wasm` assets, and deployment CSP
+must allow the worker and WebAssembly compilation. No native JavaScript `eval`
+permission is required by the transformation code path.
+
+The playground's **Demo GraphQL (fixture)** supports the starter sales query and
+optional `minRevenue` variable. It is a deterministic fixture, not a GraphQL server.
+Schema browsing, autocomplete, editor-configured pagination, and asynchronous
+transformation code are deferred.
+
+## Product catalog test app
+
+Run `pnpm dev`, then open [the catalog](http://127.0.0.1:5173/catalog). This is a
+read-only fictional retail app with a real GraphQL endpoint at
+`POST /api/catalog/graphql`, backed by seven editable JSON fixture files in
+`examples/playground/catalog/data/`:
+
+| Collection | Records | Relationships |
+| --- | ---: | --- |
+| Products | 12 | Manufacturer, tags, stores, sale lines |
+| Tags | 6 | Products |
+| Stores | 4 | Location, assortment, transactions |
+| Manufacturers | 4 | Location, products |
+| Locations | 5 | Stores, manufacturers |
+| Transactions | 16 | Store, individual sale lines |
+| Individual sales | 38 | Product, transaction, quantity, historical unit price |
+
+A transaction is a completed checkout; a sale is one product line in that checkout
+and can have quantity greater than one. Fixtures total **$3,737.00 USD**. Money is
+stored in integer cents and exposed by GraphQL in dollars. All data is fictional.
+Edit the JSON files and restart `pnpm dev` to change it; there are no mutations.
+
+The catalog browser supports search and clickable relationship details across all
+seven collections. **GraphQL explorer** runs editable queries and variables against
+the local endpoint, including aliases, fragments, filters, schema validation, and
+introspection. The schema lives in `examples/playground/catalog/schema.graphql`.
+
+Click **Analyze sales**, or **Load catalog sales** in the studio. Select **Catalog
+sales** in Datasets and click **Run**. The preset queries nested product,
+manufacturer, tag, transaction, store, and location fields, then transforms the
+response into ten flat columns. Its dashboard shows revenue by manufacturer, total
+revenue, and individual sales. No network request or transformation runs until Run.
+
+Try these variables in the dataset editor:
+
+```json
+{ "storeId": "store-1", "minTotal": 100 }
+```
+
+This returns three SoHo sale lines totaling **$503**. Clear `storeId` and set
+`minTotal` to `0` for all 38 lines. Change only the JavaScript and use **Apply
+transformation** to reuse the fetched response. Save and reopen the dashboard to
+verify the snapshot and saved code; raw responses remain session-only.
+
+The catalog API starts with the existing local dashboard API, using
+`DASHBOARD_API_PORT` (default 5174). Vite proxies `/api` in dev and preview.
+`pnpm build && pnpm preview` serves the catalog at port 4173. The static fixture
+connector remains available alongside the new **Product catalog · local GraphQL**
+HTTP connector.

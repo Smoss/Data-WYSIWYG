@@ -32,9 +32,11 @@ export function persistenceDocument(): DashboardDocument {
         kind: "source",
         data: DataFrame.fromRecords([{ total: 7 }]).toJSON(),
         query: {
+          kind: "sql",
           connectionId: "new-db",
           sql: "SELECT changed",
           lastRun: {
+            kind: "sql",
             connectionId: "old-db",
             sql: "SELECT original",
             completedAt: "2026-09-12T10:00:00.000Z",
@@ -46,7 +48,7 @@ export function persistenceDocument(): DashboardDocument {
         name: "Unrun",
         kind: "source",
         data: { columns: [], values: {}, rowIds: [] },
-        query: { connectionId: "", sql: "" },
+        query: { kind: "sql", connectionId: "", sql: "" },
       },
       {
         id: "pipeline",

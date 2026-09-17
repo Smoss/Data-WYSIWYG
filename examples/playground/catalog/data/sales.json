@@ -1,0 +1,268 @@
+[
+  {
+    "id": "sale-001",
+    "transactionId": "txn-001",
+    "productId": "prd-02",
+    "quantity": 1,
+    "unitPriceCents": 8900
+  },
+  {
+    "id": "sale-002",
+    "transactionId": "txn-001",
+    "productId": "prd-03",
+    "quantity": 2,
+    "unitPriceCents": 6400
+  },
+  {
+    "id": "sale-003",
+    "transactionId": "txn-001",
+    "productId": "prd-04",
+    "quantity": 3,
+    "unitPriceCents": 3200
+  },
+  {
+    "id": "sale-004",
+    "transactionId": "txn-002",
+    "productId": "prd-03",
+    "quantity": 2,
+    "unitPriceCents": 6400
+  },
+  {
+    "id": "sale-005",
+    "transactionId": "txn-002",
+    "productId": "prd-05",
+    "quantity": 3,
+    "unitPriceCents": 1200
+  },
+  {
+    "id": "sale-006",
+    "transactionId": "txn-003",
+    "productId": "prd-06",
+    "quantity": 3,
+    "unitPriceCents": 4500
+  },
+  {
+    "id": "sale-007",
+    "transactionId": "txn-003",
+    "productId": "prd-08",
+    "quantity": 1,
+    "unitPriceCents": 7800
+  },
+  {
+    "id": "sale-008",
+    "transactionId": "txn-004",
+    "productId": "prd-09",
+    "quantity": 1,
+    "unitPriceCents": 2200
+  },
+  {
+    "id": "sale-009",
+    "transactionId": "txn-004",
+    "productId": "prd-11",
+    "quantity": 2,
+    "unitPriceCents": 1800
+  },
+  {
+    "id": "sale-010",
+    "transactionId": "txn-004",
+    "productId": "prd-12",
+    "quantity": 3,
+    "unitPriceCents": 3600
+  },
+  {
+    "id": "sale-011",
+    "transactionId": "txn-005",
+    "productId": "prd-12",
+    "quantity": 2,
+    "unitPriceCents": 3600
+  },
+  {
+    "id": "sale-012",
+    "transactionId": "txn-005",
+    "productId": "prd-02",
+    "quantity": 3,
+    "unitPriceCents": 8900
+  },
+  {
+    "id": "sale-013",
+    "transactionId": "txn-006",
+    "productId": "prd-02",
+    "quantity": 3,
+    "unitPriceCents": 8900
+  },
+  {
+    "id": "sale-014",
+    "transactionId": "txn-006",
+    "productId": "prd-03",
+    "quantity": 1,
+    "unitPriceCents": 6400
+  },
+  {
+    "id": "sale-015",
+    "transactionId": "txn-007",
+    "productId": "prd-05",
+    "quantity": 1,
+    "unitPriceCents": 1200
+  },
+  {
+    "id": "sale-016",
+    "transactionId": "txn-007",
+    "productId": "prd-06",
+    "quantity": 2,
+    "unitPriceCents": 4500
+  },
+  {
+    "id": "sale-017",
+    "transactionId": "txn-007",
+    "productId": "prd-08",
+    "quantity": 3,
+    "unitPriceCents": 7800
+  },
+  {
+    "id": "sale-018",
+    "transactionId": "txn-008",
+    "productId": "prd-08",
+    "quantity": 2,
+    "unitPriceCents": 7800
+  },
+  {
+    "id": "sale-019",
+    "transactionId": "txn-008",
+    "productId": "prd-09",
+    "quantity": 3,
+    "unitPriceCents": 2200
+  },
+  {
+    "id": "sale-020",
+    "transactionId": "txn-009",
+    "productId": "prd-11",
+    "quantity": 3,
+    "unitPriceCents": 1800
+  },
+  {
+    "id": "sale-021",
+    "transactionId": "txn-009",
+    "productId": "prd-12",
+    "quantity": 1,
+    "unitPriceCents": 3600
+  },
+  {
+    "id": "sale-022",
+    "transactionId": "txn-010",
+    "productId": "prd-01",
+    "quantity": 1,
+    "unitPriceCents": 2800
+  },
+  {
+    "id": "sale-023",
+    "transactionId": "txn-010",
+    "productId": "prd-02",
+    "quantity": 2,
+    "unitPriceCents": 8900
+  },
+  {
+    "id": "sale-024",
+    "transactionId": "txn-010",
+    "productId": "prd-03",
+    "quantity": 3,
+    "unitPriceCents": 6400
+  },
+  {
+    "id": "sale-025",
+    "transactionId": "txn-011",
+    "productId": "prd-04",
+    "quantity": 2,
+    "unitPriceCents": 3200
+  },
+  {
+    "id": "sale-026",
+    "transactionId": "txn-011",
+    "productId": "prd-05",
+    "quantity": 3,
+    "unitPriceCents": 1200
+  },
+  {
+    "id": "sale-027",
+    "transactionId": "txn-012",
+    "productId": "prd-07",
+    "quantity": 3,
+    "unitPriceCents": 2400
+  },
+  {
+    "id": "sale-028",
+    "transactionId": "txn-012",
+    "productId": "prd-08",
+    "quantity": 1,
+    "unitPriceCents": 7800
+  },
+  {
+    "id": "sale-029",
+    "transactionId": "txn-013",
+    "productId": "prd-10",
+    "quantity": 1,
+    "unitPriceCents": 5800
+  },
+  {
+    "id": "sale-030",
+    "transactionId": "txn-013",
+    "productId": "prd-11",
+    "quantity": 2,
+    "unitPriceCents": 1800
+  },
+  {
+    "id": "sale-031",
+    "transactionId": "txn-013",
+    "productId": "prd-12",
+    "quantity": 3,
+    "unitPriceCents": 3600
+  },
+  {
+    "id": "sale-032",
+    "transactionId": "txn-014",
+    "productId": "prd-11",
+    "quantity": 2,
+    "unitPriceCents": 1800
+  },
+  {
+    "id": "sale-033",
+    "transactionId": "txn-014",
+    "productId": "prd-01",
+    "quantity": 3,
+    "unitPriceCents": 2800
+  },
+  {
+    "id": "sale-034",
+    "transactionId": "txn-015",
+    "productId": "prd-02",
+    "quantity": 3,
+    "unitPriceCents": 8900
+  },
+  {
+    "id": "sale-035",
+    "transactionId": "txn-015",
+    "productId": "prd-04",
+    "quantity": 1,
+    "unitPriceCents": 3200
+  },
+  {
+    "id": "sale-036",
+    "transactionId": "txn-016",
+    "productId": "prd-05",
+    "quantity": 1,
+    "unitPriceCents": 1200
+  },
+  {
+    "id": "sale-037",
+    "transactionId": "txn-016",
+    "productId": "prd-07",
+    "quantity": 2,
+    "unitPriceCents": 2400
+  },
+  {
+    "id": "sale-038",
+    "transactionId": "txn-016",
+    "productId": "prd-08",
+    "quantity": 3,
+    "unitPriceCents": 7800
+  }
+]

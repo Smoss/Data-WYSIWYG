@@ -1,0 +1,37 @@
+[
+  {
+    "id": "loc-ny",
+    "name": "SoHo",
+    "city": "New York",
+    "region": "Northeast",
+    "country": "US"
+  },
+  {
+    "id": "loc-bos",
+    "name": "Back Bay",
+    "city": "Boston",
+    "region": "Northeast",
+    "country": "US"
+  },
+  {
+    "id": "loc-aus",
+    "name": "South Congress",
+    "city": "Austin",
+    "region": "South",
+    "country": "US"
+  },
+  {
+    "id": "loc-sea",
+    "name": "Capitol Hill",
+    "city": "Seattle",
+    "region": "West",
+    "country": "US"
+  },
+  {
+    "id": "loc-pdx",
+    "name": "Pearl District",
+    "city": "Portland",
+    "region": "West",
+    "country": "US"
+  }
+]

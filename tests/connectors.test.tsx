@@ -35,7 +35,11 @@ function fixture(): DashboardDocument {
         ...createSource("Sales", data()),
         kind: "source",
         data: data(),
-        query: { connectionId: "db", sql: "SELECT revenue FROM sales" },
+        query: {
+          kind: "sql",
+          connectionId: "db",
+          sql: "SELECT revenue FROM sales",
+        },
       },
     ],
     widgets: [],
@@ -95,7 +99,7 @@ function setup(
     setLimit = updateLimit;
     setVisible = updateVisible;
     const [connections, updateConnections] = useState<readonly Connection[]>([
-      { id: "db", name: "Database", connector },
+      { kind: "sql", id: "db", name: "Database", connector },
     ]);
     const history = useDocumentHistory(value, setValue);
     const [session] = useState(createQuerySession);
@@ -151,7 +155,8 @@ function setup(
     source: () => {
       const ds = latest.datasets[0];
       if (ds.kind !== "source") throw new Error("Expected source");
-      return ds;
+      if (ds.query?.kind !== "sql") throw new Error("Expected SQL query");
+      return { ...ds, query: ds.query };
     },
     replace: (value: DashboardDocument) => act(() => replace(value)),
     connections: (value: readonly Connection[]) =>
@@ -170,6 +175,7 @@ it("round trips query drafts and snapshots while loading ordinary v1 documents",
   const ds = doc.datasets[0];
   if (ds.kind !== "source") throw new Error();
   ds.query!.lastRun = {
+    kind: "sql",
     connectionId: "db",
     sql: "SELECT old FROM sales",
     completedAt: "2026-09-12T12:00:00.000Z",
@@ -291,6 +297,7 @@ it.each(["draft", "replacement", "deletion", "connector", "undo", "unmount"])(
     if (change === "connector")
       host.connections([
         {
+          kind: "sql",
           id: "db",
           name: "Replaced",
           connector: {
@@ -359,8 +366,48 @@ it("reports schema changes and missing connections without removing saved data",
 it("rejects duplicate connection IDs", async () => {
   const host = setup();
   host.connections([
-    { id: "db", name: "A", connector: host.connector },
-    { id: "db", name: "B", connector: host.connector },
+    { kind: "sql", id: "db", name: "A", connector: host.connector },
+    { kind: "sql", id: "db", name: "B", connector: host.connector },
+  ]);
+  expect(await screen.findByRole("alert")).toHaveProperty(
+    "textContent",
+    "Connections must have unique, non-empty IDs.",
+  );
+  expect(screen.getByRole("button", { name: "Run" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+});
+
+it("routes SQL connections in a mixed host without restarting discovery", async () => {
+  const host = setup();
+  await screen.findByText("sales");
+  const execute = vi.fn();
+  host.connections([
+    { kind: "graphql", id: "gql", name: "GraphQL", connector: { execute } },
+    { kind: "sql", id: "db", name: "Database", connector: host.connector },
+  ]);
+  expect(screen.queryByRole("option", { name: "GraphQL" })).toBeNull();
+  expect(screen.getByRole("option", { name: "Database" })).toBeTruthy();
+  run();
+  await screen.findByText(/Last successful run/);
+  expect(host.connector.query).toHaveBeenCalledWith(
+    "SELECT revenue FROM sales",
+  );
+  expect(host.connector.discoverSchema).toHaveBeenCalledTimes(1);
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it("rejects duplicate IDs across SQL and GraphQL connections", async () => {
+  const host = setup();
+  host.connections([
+    { kind: "sql", id: "db", name: "Database", connector: host.connector },
+    {
+      kind: "graphql",
+      id: "db",
+      name: "GraphQL",
+      connector: { execute: vi.fn() },
+    },
   ]);
   expect(await screen.findByRole("alert")).toHaveProperty(
     "textContent",
@@ -382,9 +429,10 @@ it("ignores stale discovery and caches the schema across connection switches", a
     connector: { query: async () => data(), discoverSchema: discoverA },
   });
   await waitFor(() => expect(discoverA).toHaveBeenCalledTimes(1));
-  const connections = [
-    { id: "db", name: "Database", connector: host.connector },
+  const connections: Connection[] = [
+    { kind: "sql", id: "db", name: "Database", connector: host.connector },
     {
+      kind: "sql",
       id: "b",
       name: "Other",
       connector: { query: async () => data(), discoverSchema: discoverB },
@@ -483,8 +531,13 @@ it("uses local frames for chart and filter edits and renders the viewer without 
     ];
     const query = vi.fn(async () => data());
     const discoverSchema = vi.fn(async () => ({ tables: [] }));
-    const connections = [
-      { id: "db", name: "Database", connector: { query, discoverSchema } },
+    const connections: Connection[] = [
+      {
+        kind: "sql",
+        id: "db",
+        name: "Database",
+        connector: { query, discoverSchema },
+      },
     ];
     let current = initial;
     function Host() {
@@ -549,7 +602,7 @@ it("creates a query source from the dashboard toolbar independently of derived d
     <DashboardEditor
       value={value}
       onChange={change}
-      connections={[{ id: "db", name: "Database", connector }]}
+      connections={[{ kind: "sql", id: "db", name: "Database", connector }]}
       workerFactory={() =>
         ({ postMessage: vi.fn(), terminate: vi.fn() }) as unknown as Worker
       }
@@ -560,7 +613,7 @@ it("creates a query source from the dashboard toolbar independently of derived d
     kind: "source",
     name: "Database query",
     data: { columns: [], values: {}, rowIds: [] },
-    query: { connectionId: "db", sql: "" },
+    query: { kind: "sql", connectionId: "db", sql: "" },
   });
 });
 
@@ -571,7 +624,10 @@ it.each([false, true])(
     const initial = fixture();
     const source = initial.datasets[0];
     if (source.kind !== "source") throw new Error();
+    if (source.query?.kind === "graphql")
+      throw new Error("Expected SQL fixture");
     source.query!.lastRun = {
+      kind: "sql",
       connectionId: "db",
       sql: source.query!.sql,
       completedAt: "2026-09-12T12:00:00.000Z",
@@ -705,7 +761,7 @@ it("discards query and discovery responses from a replaced connector in Strict M
     })),
   };
   host.connections([
-    { id: "db", name: "New database", connector: replacement },
+    { kind: "sql", id: "db", name: "New database", connector: replacement },
   ]);
   await screen.findByText("replacement");
   await act(async () => {

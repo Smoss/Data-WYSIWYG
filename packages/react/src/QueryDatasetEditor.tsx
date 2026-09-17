@@ -1,32 +1,39 @@
+import type { SQLDatasetQuery } from "@data-wysiwyg/document";
+import type { TransformationOptions } from "@data-wysiwyg/worker";
+import { GraphQLDatasetEditor } from "./GraphQLDatasetEditor.js";
 import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
-import type { Connector } from "@data-wysiwyg/data";
+import {
+  groupConnections,
+  type Connection,
+  type SQLConnection,
+} from "./connections.js";
 import type { ControlledProps } from "./state.js";
 import {
   createQuerySession,
   QuerySessionContext,
   useQueryEditorState,
+  reconcileGraphQLCache,
 } from "./queryState.js";
 export { createQuerySession, QuerySessionContext } from "./queryState.js";
 
-export interface Connection {
-  id: string;
-  name: string;
-  connector: Connector;
-}
+export type {
+  Connection,
+  SQLConnection,
+  GraphQLConnection,
+} from "./connections.js";
+export { connectionError } from "./connections.js";
 export interface QueryDatasetEditorProps extends ControlledProps {
+  transformationOptions?: TransformationOptions;
   datasetId: string;
   connections: readonly Connection[];
 }
-export function connectionError(
-  connections: readonly Connection[],
-): string | undefined {
-  const ids = new Set<string>();
-  for (const connection of connections) {
-    if (!connection.id || ids.has(connection.id))
-      return "Connections must have unique, non-empty IDs.";
-    ids.add(connection.id);
-  }
-}
+export type TypedQueryEditorProps<C> = Omit<
+  QueryDatasetEditorProps,
+  "connections"
+> & {
+  connections: readonly C[];
+  configurationError?: string;
+};
 function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
   const groups = new Map<string, T[]>();
   for (const item of items) {
@@ -40,6 +47,12 @@ function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
 export function QueryDatasetEditor(props: QueryDatasetEditorProps) {
   const [localSession] = useState(createQuerySession);
   const sharedSession = useContext(QuerySessionContext);
+  const session = sharedSession ?? localSession;
+  useLayoutEffect(() => {
+    reconcileGraphQLCache(session, props.value, props.connections);
+  });
+  const dataset = props.value.datasets.find((d) => d.id === props.datasetId);
+  const connections = groupConnections(props.connections);
   const expected = useRef(props.value);
   useLayoutEffect(() => {
     if (expected.current !== props.value) {
@@ -48,16 +61,43 @@ export function QueryDatasetEditor(props: QueryDatasetEditorProps) {
       localSession.notify();
     }
   }, [props.value, localSession]);
+  const editorProps = {
+    ...props,
+    configurationError: connections.error,
+    onChange: (next: QueryDatasetEditorProps["value"]) => {
+      expected.current = next;
+      props.onChange(next);
+    },
+  };
+  function renderEditor() {
+    if (dataset?.kind !== "source" || !dataset.query) return null;
+    const kind = dataset.query.kind;
+    switch (kind) {
+      case "sql":
+        return (
+          <QueryEditor
+            key={props.datasetId}
+            {...editorProps}
+            connections={connections.sql}
+          />
+        );
+      case "graphql":
+        return (
+          <GraphQLDatasetEditor
+            key={props.datasetId}
+            {...editorProps}
+            connections={connections.graphql}
+          />
+        );
+      default: {
+        const unsupported: never = kind;
+        throw new Error(`Unsupported query kind: ${unsupported}`);
+      }
+    }
+  }
   return (
-    <QuerySessionContext.Provider value={sharedSession ?? localSession}>
-      <QueryEditor
-        key={props.datasetId}
-        {...props}
-        onChange={(next) => {
-          expected.current = next;
-          props.onChange(next);
-        }}
-      />
+    <QuerySessionContext.Provider value={session}>
+      {renderEditor()}
     </QuerySessionContext.Provider>
   );
 }
@@ -68,14 +108,17 @@ function QueryEditor({
   datasetId,
   connections,
   executionOptions,
+  configurationError,
   className = "",
-}: QueryDatasetEditorProps) {
+}: TypedQueryEditorProps<SQLConnection>) {
   const session = useContext(QuerySessionContext)!;
   const sqlId = useId();
   const dataset = value.datasets.find((d) => d.id === datasetId);
-  const source = dataset?.kind === "source" ? dataset : undefined;
+  const source =
+    dataset?.kind === "source" && dataset.query?.kind === "sql"
+      ? (dataset as typeof dataset & { query?: SQLDatasetQuery })
+      : undefined;
   const query = source?.query;
-  const configurationError = connectionError(connections);
   const connection = configurationError
     ? undefined
     : connections.find((c) => c.id === query?.connectionId);

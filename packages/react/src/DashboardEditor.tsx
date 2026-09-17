@@ -1,13 +1,21 @@
+import { groupConnections } from "./connections.js";
+import { reconcileGraphQLCache } from "./queryState.js";
+import { GRAPHQL_STARTER } from "./graphql.js";
 import { widgetTypes, isFilterWidgetType } from "@data-wysiwyg/document";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { uid } from "@data-wysiwyg/data";
 import {
   createWidget,
   type DashboardDocument,
+  type Dataset,
+  type DatasetQuery,
   type ExecutionOptions,
   type WidgetType,
 } from "@data-wysiwyg/document";
-import type { WorkerFactory } from "@data-wysiwyg/worker";
+import type {
+  WorkerFactory,
+  TransformationOptions,
+} from "@data-wysiwyg/worker";
 import {
   useDocumentHistory,
   useEngine,
@@ -21,11 +29,35 @@ import {
   QueryDatasetEditor,
   QuerySessionContext,
   createQuerySession,
-  connectionError,
   type Connection,
 } from "./QueryDatasetEditor.js";
 import { DashboardCanvas } from "./Canvas.js";
+function datasetLabel(dataset: Dataset): string {
+  switch (dataset.kind) {
+    case "derived":
+      return "↳";
+    case "source": {
+      if (!dataset.query) return "▦";
+      const kind = dataset.query.kind;
+      switch (kind) {
+        case "sql":
+          return "SQL";
+        case "graphql":
+          return "GQL";
+        default: {
+          const unsupported: never = kind;
+          throw new Error(`Unsupported query kind: ${unsupported}`);
+        }
+      }
+    }
+    default: {
+      const unsupported: never = dataset;
+      throw new Error(`Unsupported dataset: ${String(unsupported)}`);
+    }
+  }
+}
 export interface DashboardEditorProps extends ControlledProps {
+  transformationOptions?: TransformationOptions;
   connections?: readonly Connection[];
   workerFactory?: WorkerFactory;
   executionOptions?: ExecutionOptions;
@@ -45,6 +77,7 @@ export function DashboardEditor({
   executionOptions,
   slots,
   connections = [],
+  transformationOptions,
 }: DashboardEditorProps) {
   const history = useDocumentHistory(value, onChange);
   const engine = useEngine(value, workerFactory, executionOptions);
@@ -55,7 +88,11 @@ export function DashboardEditor({
       querySession.notify();
     }
   }, [querySession, history.session]);
-  const configError = connectionError(connections);
+  useLayoutEffect(() => {
+    reconcileGraphQLCache(querySession, value, connections);
+  });
+  const availableConnections = groupConnections(connections);
+  const configError = availableConnections.error;
   const [tab, setTab] = useState<"dashboard" | "data">("dashboard"),
     [datasetId, setDatasetId] = useState(""),
     [selected, setSelected] = useState("");
@@ -85,7 +122,31 @@ export function DashboardEditor({
     setSelected(w.id);
     setTab("dashboard");
   }
-  function addQueryDataset() {
+  function addQueryDataset(kind: Connection["kind"]) {
+    const connection = availableConnections[kind][0];
+    if (!connection) return;
+    let name: string;
+    let query: DatasetQuery;
+    switch (kind) {
+      case "sql":
+        name = "Database query";
+        query = { kind: "sql", connectionId: connection.id, sql: "" };
+        break;
+      case "graphql":
+        name = "GraphQL query";
+        query = {
+          kind: "graphql",
+          connectionId: connection.id,
+          query: "query { sales { id region revenue } }",
+          variables: "{}",
+          transformation: GRAPHQL_STARTER,
+        };
+        break;
+      default: {
+        const unsupported: never = kind;
+        throw new Error(`Unsupported query kind: ${unsupported}`);
+      }
+    }
     const id = uid();
     commit({
       ...value,
@@ -93,10 +154,10 @@ export function DashboardEditor({
         ...value.datasets,
         {
           id,
-          name: "Database query",
+          name,
           kind: "source",
           data: { columns: [], values: {}, rowIds: [] },
-          query: { connectionId: connections[0].id, sql: "" },
+          query,
         },
       ],
     });
@@ -199,13 +260,22 @@ export function DashboardEditor({
             >
               Redo
             </button>
-            {connections.length > 0 && (
+            {availableConnections.sql.length > 0 && (
               <button
                 type="button"
                 disabled={!!configError}
-                onClick={addQueryDataset}
+                onClick={() => addQueryDataset("sql")}
               >
                 Database query
+              </button>
+            )}
+            {availableConnections.graphql.length > 0 && (
+              <button
+                type="button"
+                disabled={!!configError}
+                onClick={() => addQueryDataset("graphql")}
+              >
+                GraphQL query
               </button>
             )}
             <FileUpload
@@ -233,7 +303,7 @@ export function DashboardEditor({
                 }}
               >
                 <span>
-                  {d.kind === "source" ? (d.query ? "SQL" : "▦") : "↳"} {d.name}
+                  {datasetLabel(d)} {d.name}
                 </span>
                 <small>
                   {engine.result?.datasets[d.id]?.length.toLocaleString() ??
@@ -320,6 +390,7 @@ export function DashboardEditor({
                     onChange={commit}
                     datasetId={dataset.id}
                     connections={connections}
+                    transformationOptions={transformationOptions}
                     executionOptions={executionOptions}
                   />
                 )}

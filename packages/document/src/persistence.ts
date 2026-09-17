@@ -1,3 +1,8 @@
+import {
+  sqlDefinitionSchema,
+  graphqlDefinitionSchema,
+  queryRunSchema,
+} from "./queries.js";
 import { z } from "zod";
 import type { Step, TableData } from "@data-wysiwyg/data";
 import {
@@ -48,12 +53,13 @@ export interface DatasetSnapshotRecord {
   connectorUsageId?: string;
   lastRun?: DatasetQuery["lastRun"];
 }
-export interface ConnectorUsageRecord {
+export type ConnectorUsageRecord = {
   dashboardId: string;
   datasetId: string;
-  connectionId: string;
-  sql: string;
-}
+} & (
+  | Omit<Extract<DatasetQuery, { kind: "sql" }>, "lastRun">
+  | Omit<Extract<DatasetQuery, { kind: "graphql" }>, "lastRun">
+);
 export interface DashboardRecords {
   dashboard: DashboardRecord;
   items: ItemRecord[];
@@ -142,22 +148,14 @@ const recordsSchema = z.object({
         rowIds: z.array(z.string()),
       }),
       connectorUsageId: id.optional(),
-      lastRun: z
-        .object({
-          connectionId: id,
-          sql: id,
-          completedAt: z.string().datetime(),
-        })
-        .optional(),
+      lastRun: queryRunSchema.optional(),
     }),
   ),
   connectorUsages: z.array(
-    z.object({
-      ...owner,
-      datasetId: id,
-      connectionId: z.string(),
-      sql: z.string(),
-    }),
+    z.union([
+      sqlDefinitionSchema.extend({ ...owner, datasetId: id }),
+      graphqlDefinitionSchema.extend({ ...owner, datasetId: id }),
+    ]),
   ),
 });
 function unique(values: (string | number)[], label: string) {
@@ -169,6 +167,21 @@ function ordered<T extends { position: number }>(rows: T[]): T[] {
   if (result.some((row, i) => row.position !== i))
     throw new Error("Positions must be contiguous from zero");
   return result;
+}
+function queryDefinition(query: DatasetQuery) {
+  const { lastRun: _lastRun, ...definition } = query;
+  void _lastRun;
+  return definition;
+}
+function usageDefinition(usage: ConnectorUsageRecord) {
+  const {
+    dashboardId: _dashboardId,
+    datasetId: _datasetId,
+    ...definition
+  } = usage;
+  void _dashboardId;
+  void _datasetId;
+  return definition;
 }
 function assemble(r: DashboardRecords): DashboardDocument {
   return {
@@ -189,10 +202,9 @@ function assemble(r: DashboardRecords): DashboardDocument {
         ...(usage
           ? {
               query: {
-                connectionId: usage.connectionId,
-                sql: usage.sql,
+                ...usageDefinition(usage),
                 ...(snapshot?.lastRun ? { lastRun: snapshot.lastRun } : {}),
-              },
+              } as DatasetQuery,
             }
           : {}),
       };
@@ -275,7 +287,7 @@ export function validateDashboardRecords(input: unknown): DashboardRecords {
     const usage = r.connectorUsages.find((u) => u.datasetId === s.datasetId);
     if (
       s.connectorUsageId !== (usage ? usage.datasetId : undefined) ||
-      (s.lastRun && !usage)
+      (s.lastRun && (!usage || s.lastRun.kind !== usage.kind))
     )
       throw new Error("Invalid snapshot connector usage reference");
   }
@@ -347,8 +359,7 @@ function split(
         r.connectorUsages.push({
           dashboardId,
           datasetId: d.id,
-          connectionId: d.query.connectionId,
-          sql: d.query.sql,
+          ...queryDefinition(d.query),
         });
     }
   }
