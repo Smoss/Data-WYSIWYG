@@ -137,3 +137,8 @@ h1 em {
   color: #27434d;
   background: #fff;
 }
+.assistant-settings { margin: 16px 0; padding: 18px 24px; background: #fff; border: 1px solid #dce3e8; border-radius: 10px; }
+.assistant-settings summary { cursor: pointer; font-weight: 600; }
+.assistant-settings form { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+.assistant-settings label { display: grid; gap: 6px; flex: 1; min-width: 220px; }
+.assistant-settings input, .assistant-settings select { padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; max-width: 100%; }

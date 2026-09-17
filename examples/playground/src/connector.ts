@@ -96,13 +96,44 @@ export const demoConnections: readonly Connection[] = [
     id: "demo-mcp",
     name: "Demo MCP (fixture)",
     connector: mcpConnector,
+    assistant: {
+      tools: [
+        {
+          name: "sales",
+          description:
+            "Sales fixture. Returns structuredContent.sales with id, region, revenue. Optional minRevenue filter.",
+          readOnly: true,
+          inputSchema: {
+            type: "object",
+            properties: { minRevenue: { type: "number" } },
+            additionalProperties: false,
+          },
+        },
+      ],
+    },
   },
   {
     kind: "graphql",
     id: "demo-graphql",
     name: "Demo GraphQL (fixture)",
     connector: graphqlConnector,
+    assistant: {
+      schema:
+        "type Sale { id: ID! region: String! revenue: Float! } type Query { sales(minRevenue: Float): [Sale!]! }",
+      description:
+        "Deterministic fixture. Use the minRevenue variable to filter results.",
+    },
   },
-  { kind: "sql", id: "demo", name: "Demo connector (fixture)", connector },
+  {
+    kind: "sql",
+    id: "demo",
+    name: "Demo connector (fixture)",
+    connector,
+    assistant: {
+      readOnly: true,
+      dialect:
+        "Fixture: only SELECT * FROM demo.sales is supported. Use derived datasets to group/filter.",
+    },
+  },
   catalogConnection,
 ];

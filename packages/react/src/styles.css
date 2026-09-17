@@ -636,3 +636,21 @@
   overflow: auto;
   white-space: pre;
 }
+
+/* Optional assistant sits beside the existing workspace without changing its layout. */
+.dw-editor:has(.dw-assistant) { display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+.dw-editor:has(.dw-assistant) > .dw-toolbar { grid-column: 1 / -1; }
+.dw-editor:has(.dw-assistant) > .dw-workspace { grid-column: 1; grid-row: 2; min-width: 0; }
+.dw-assistant { grid-column: 2; grid-row: 2; padding: 18px; border-left: 1px solid #dce3e8; background: #f8fafb; min-width: 0; }
+.dw-assistant h3 { margin: 18px 0 8px; }
+.dw-assistant-log { max-height: 52vh; overflow-y: auto; }
+.dw-assistant-message { padding: 12px; margin: 10px 0; background: white; border: 1px solid #e2e8f0; border-radius: 8px; }
+.dw-assistant-message.is-user { background: #e8f5f2; }
+.dw-assistant-message p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
+.dw-assistant textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.dw-assistant [role="alert"] { color: #b42318; overflow-wrap: anywhere; }
+.dw-editor:has(.dw-assistant:not(.is-open)) { grid-template-columns: minmax(0, 1fr) 100px; }
+@media (max-width: 1000px) {
+  .dw-editor:has(.dw-assistant) { display: flex; flex-direction: column; }
+  .dw-assistant { border-left: none; border-bottom: 1px solid #dce3e8; }
+}

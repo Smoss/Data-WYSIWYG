@@ -1,3 +1,4 @@
+import catalogSchema from "../catalog/schema.graphql?raw";
 import type { GraphQLConnector, GraphQLResponse } from "@data-wysiwyg/data";
 import type { GraphQLConnection } from "@data-wysiwyg/react";
 export const catalogConnector: GraphQLConnector = {
@@ -18,4 +19,9 @@ export const catalogConnection: GraphQLConnection = {
   id: "product-catalog",
   name: "Product catalog · local GraphQL",
   connector: catalogConnector,
+  assistant: {
+    schema: catalogSchema,
+    description:
+      "Live fictional retail catalog. Transactions are completed checkouts; sales are individual line items. Monetary values are exposed in dollars. Query nested relationships and transform into flat rows.",
+  },
 };

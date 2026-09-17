@@ -1,3 +1,5 @@
+import { AssistantSettings } from "./AssistantSettings";
+import type { AssistantAdapter } from "@data-wysiwyg/react";
 import { CatalogApp } from "./CatalogApp";
 import { catalogDocument } from "./catalog-document";
 import React, { useState } from "react";
@@ -73,6 +75,7 @@ function download(text: string, name: string, type = "application/json") {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function App() {
+  const [assistant, setAssistant] = useState<AssistantAdapter>();
   const state = useDashboardState(() =>
     new URLSearchParams(window.location.search).get("example") === "catalog"
       ? catalogDocument()
@@ -168,6 +171,7 @@ function App() {
         </div>
       </header>
       {persistence.controls}
+      <AssistantSettings onChange={setAssistant} />
       {state.value.datasets.some((d) => d.id === "catalog-sales") ? (
         <aside className="source-note">
           <strong>Product catalog · live local GraphQL</strong>
@@ -204,6 +208,7 @@ function App() {
       ) : (
         <DashboardEditor
           {...state}
+          assistant={assistant}
           connections={connectionsEnabled ? demoConnections : []}
           slots={{
             toolbar: ({ value }) => (

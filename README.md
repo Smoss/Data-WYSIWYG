@@ -40,7 +40,7 @@ recommended rules. Generated builds and test reports are excluded. Run
 
 ## Embed the complete editor
 
-The workspace provides four packages: `@data-wysiwyg/data`, `@data-wysiwyg/document`, `@data-wysiwyg/worker`, and `@data-wysiwyg/react`. They are built locally and have not been published to a package registry.
+The workspace provides five packages: `@data-wysiwyg/data`, `@data-wysiwyg/document`, `@data-wysiwyg/worker`, `@data-wysiwyg/assistant`, and `@data-wysiwyg/react`. They are built locally and have not been published to a package registry.
 
 ```tsx
 import { DashboardEditor, useDashboardState } from "@data-wysiwyg/react";
@@ -495,3 +495,129 @@ JSON text, and `transformation`. Successful provenance includes the executed
 fields, `fetchedAt`, and `completedAt`. Documents and connector-usage records retain
 unfinished drafts and snapshots; raw responses, clients, and credentials are not
 serialized. Snapshots remain usable with an unavailable connection.
+
+## Built-in dashboard assistant
+
+The optional `@data-wysiwyg/assistant` package lets users chat to query connected
+sources, prepare datasets, and construct editable dashboards. Enable it with the
+`assistant` prop on `DashboardEditor`. Existing integrations remain unchanged when
+that prop is omitted.
+
+### Try OpenRouter in the playground
+
+Run `pnpm dev`, expand **AI assistant · Connect OpenRouter**, paste your key,
+choose a tool-capable model, and click **Connect assistant**. Try:
+
+> Query the product catalog and build a sales dashboard with total revenue,
+> revenue by store, a product table, and a store filter.
+
+Then refine it: “Make the store chart wider” or “Add revenue by manufacturer.”
+The assistant executes requests itself; no manual Run is needed. The SQL and MCP
+connections are deterministic fixtures; Product catalog is a real local GraphQL
+endpoint. SQL fixture queries are limited to `SELECT * FROM demo.sales`; the
+assistant can use derived pipelines to aggregate its result.
+
+Requests go directly from the browser to OpenRouter's chat-completions API using
+streamed tool calls. The model list is loaded from OpenRouter and filtered for
+`tools` support. The key stays in the adapter's memory, is cleared from the input
+after connecting, and is released on disconnect/reload. It is never put in a build
+environment variable, browser storage, dashboard document, or saved record. Do not
+embed a shared application secret in a browser build; production hosts can supply
+an authenticated backend adapter instead. Model charges and provider data handling
+apply to the chosen OpenRouter model.
+
+### Host integration
+
+```tsx
+import {
+  DashboardEditor,
+  createOpenRouterAdapter,
+  type AssistantAdapter,
+} from "@data-wysiwyg/react";
+
+// Create once when the user connects; keep this instance stable across renders.
+const assistant = createOpenRouterAdapter({ apiKey: enteredKey, model: selectedModel });
+// <DashboardEditor {...state} connections={connections} assistant={assistant} />
+```
+
+`AssistantAdapter.complete({ messages, tools, signal, onText })` returns
+`{ content, toolCalls?, providerMetadata? }`. A tool call has `id`, `name`, and JSON
+`arguments` text. Messages have `role`, `content`, optional `toolCalls`, and
+`toolCallId` for results. Stream text through `onText`; returning only the final
+content also works. Propagate `signal` to the model request. Preserve opaque
+`providerMetadata` across tool rounds when your provider requires continuation
+data; it is not displayed or saved. OpenRouter's adapter handles its reasoning
+continuation metadata automatically.
+
+A backend adapter receives messages/tool definitions, calls the selected provider,
+and returns text and tool requests in this contract. The browser runtime executes
+those requests through the host's registered connectors and submits results in the
+next model round. Connector clients and credentials are not part of the model
+context. The host still owns transport authentication, authorization, pagination,
+request timeouts and size limits for its data services.
+
+Add optional assistant metadata to each connection:
+
+```ts
+// SQL: the host must enforce read-only permissions, e.g. a read-only database role.
+const sqlConnection = {
+  kind: "sql", id: "analytics", name: "Analytics", connector: sqlConnector,
+  assistant: { readOnly: true, dialect: "PostgreSQL", description: "Revenue in USD" },
+};
+// GraphQL: supply SDL (introspection can be converted to SDL by the host).
+const graphqlConnection = {
+  kind: "graphql", id: "catalog", name: "Catalog", connector: graphqlConnector,
+  assistant: { schema: schemaSDL, description: "Completed transactions only" },
+};
+// MCP: explicit host allowlist. Only designated read tools may be called.
+const mcpConnection = {
+  kind: "mcp", id: "tools", name: "Sales tools", connector: mcpConnector,
+  assistant: { tools: [{
+    name: "sales", description: "Returns structuredContent.sales",
+    inputSchema: { type: "object", properties: { minRevenue: { type: "number" } } },
+    readOnly: true,
+  }] },
+};
+```
+
+Use the exported `Connection` types to type these objects. Connections without
+assistant metadata continue to work in the visual editor and are reported as
+unavailable to the assistant. SQL uses existing `discoverSchema()`. GraphQL
+operations are checked to be queries before execution. MCP requests are checked
+against the host allowlist; the host/tool server validates tool-specific inputs.
+SQL read-only enforcement belongs to the host, not a SQL prefix heuristic.
+
+### Editing, context, and limits
+
+The assistant can inspect current datasets and their computed columns, page through
+full source results, execute queries, create source/derived datasets, and upsert or
+remove charts, KPIs, tables, filters, and layout. Query responses are retained in
+memory so failed JavaScript transformations can be repaired without refetching.
+GraphQL/MCP transformations use the same QuickJS sandbox and limits as manual
+editing. SQL/JSON results retain the same saved query definitions and provenance.
+
+Related changes commit as one validated, undoable batch. Failed execution or new
+widget errors reject the batch. A changed document revision prevents overwriting
+intervening user edits; the assistant can inspect and retry. Existing unrelated
+broken items remain repairable. Saving remains explicit. Loading, viewing, undo,
+and redo never trigger assistant queries.
+
+Only one turn runs per editor. **Stop** cancels model requests and prevents late
+connector responses from applying changes. A connector request already running may
+finish on its host because the existing connector interface has no abort signal.
+Any earlier successful batches remain applied and undoable.
+
+Chat is session-only, survives ordinary editing and undo, and resets on external
+document replacement, adapter changes, or editor unmount. The model receives the
+last six conversational exchanges plus the current turn's tool transcript; it
+re-inspects the live dashboard for subsequent edits. Full authorized data is
+accessible through paging rather than automatically sending entire datasets.
+Raw response pages are limited to 12,000 characters, dataset pages to 100 rows,
+and turns to 20 tool calls. Up to 20 query results are retained within a total budget of
+64 MiB of UTF-8 JSON text; the host should enforce smaller source-response budgets where
+appropriate. Model responses are limited to 2 MiB. These are execution/context
+limits, not an access policy.
+
+Tests use deterministic adapters and intercepted OpenRouter streams; no real keys
+or paid model requests are needed. Browser tests exercise all three source types,
+the live catalog, transformation execution, dashboard refinement, and undo/redo.

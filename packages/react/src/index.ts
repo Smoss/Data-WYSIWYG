@@ -24,3 +24,15 @@ export type {
 } from "./QueryDatasetEditor.js";
 
 export type { TransformationOptions } from "@data-wysiwyg/worker";
+
+export {
+  createOpenRouterAdapter,
+  listOpenRouterModels,
+} from "@data-wysiwyg/assistant";
+export type {
+  AssistantAdapter,
+  AssistantMessage,
+  AssistantTool,
+  AssistantToolCall,
+  AssistantMCPTool,
+} from "@data-wysiwyg/assistant";
