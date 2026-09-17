@@ -1,0 +1,40 @@
+cubes:
+  - name: products
+    sql_table: catalog.products
+    joins:
+      - name: product_tags
+        relationship: one_to_many
+        sql: "{CUBE}.id = {product_tags.product_id}"
+      - name: manufacturers
+        relationship: many_to_one
+        sql: "{CUBE}.manufacturer_id = {manufacturers.id}"
+    measures:
+      - name: count
+        type: count
+    dimensions:
+      - name: id
+        sql: id
+        type: string
+        primary_key: true
+        public: true
+      - name: name
+        sql: name
+        type: string
+      - name: sku
+        sql: sku
+        type: string
+      - name: description
+        sql: description
+        type: string
+      - name: price_cents
+        sql: price_cents
+        type: number
+      - name: active
+        sql: active
+        type: boolean
+      - name: manufacturer_id
+        sql: manufacturer_id
+        type: string
+      - name: price
+        sql: price
+        type: number

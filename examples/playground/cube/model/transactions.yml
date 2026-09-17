@@ -1,0 +1,28 @@
+cubes:
+  - name: transactions
+    sql_table: catalog.transactions
+    joins:
+      - name: stores
+        relationship: many_to_one
+        sql: "{CUBE}.store_id = {stores.id}"
+    measures:
+      - name: count
+        type: count
+    dimensions:
+      - name: id
+        sql: id
+        type: string
+        primary_key: true
+        public: true
+      - name: store_id
+        sql: store_id
+        type: string
+      - name: occurred_at
+        sql: occurred_at
+        type: time
+      - name: payment_method
+        sql: payment_method
+        type: string
+      - name: currency
+        sql: currency
+        type: string

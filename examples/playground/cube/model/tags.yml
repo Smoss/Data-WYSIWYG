@@ -1,0 +1,18 @@
+cubes:
+  - name: tags
+    sql_table: catalog.tags
+    measures:
+      - name: count
+        type: count
+    dimensions:
+      - name: id
+        sql: id
+        type: string
+        primary_key: true
+        public: true
+      - name: name
+        sql: name
+        type: string
+      - name: color
+        sql: color
+        type: string

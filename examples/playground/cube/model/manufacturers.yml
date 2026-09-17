@@ -1,0 +1,25 @@
+cubes:
+  - name: manufacturers
+    sql_table: catalog.manufacturers
+    joins:
+      - name: locations
+        relationship: many_to_one
+        sql: "{CUBE}.location_id = {locations.id}"
+    measures:
+      - name: count
+        type: count
+    dimensions:
+      - name: id
+        sql: id
+        type: string
+        primary_key: true
+        public: true
+      - name: name
+        sql: name
+        type: string
+      - name: website
+        sql: website
+        type: string
+      - name: location_id
+        sql: location_id
+        type: string

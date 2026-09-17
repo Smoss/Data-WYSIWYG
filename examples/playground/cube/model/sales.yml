@@ -1,0 +1,46 @@
+cubes:
+  - name: sales
+    sql_table: catalog.sales
+    joins:
+      - name: products
+        relationship: many_to_one
+        sql: "{CUBE}.product_id = {products.id}"
+      - name: transactions
+        relationship: many_to_one
+        sql: "{CUBE}.transaction_id = {transactions.id}"
+    measures:
+      - name: count
+        type: count
+      - name: revenue
+        sql: total
+        type: sum
+      - name: units
+        sql: quantity
+        type: sum
+      - name: transaction_count
+        sql: transaction_id
+        type: count_distinct
+    dimensions:
+      - name: id
+        sql: id
+        type: string
+        primary_key: true
+        public: true
+      - name: product_id
+        sql: product_id
+        type: string
+      - name: transaction_id
+        sql: transaction_id
+        type: string
+      - name: quantity
+        sql: quantity
+        type: number
+      - name: unit_price_cents
+        sql: unit_price_cents
+        type: number
+      - name: unit_price
+        sql: unit_price
+        type: number
+      - name: total
+        sql: total
+        type: number

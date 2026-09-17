@@ -12,7 +12,11 @@
     "benchmark": "node --import tsx scripts/benchmark.ts",
     "dev": "pnpm --filter @data-wysiwyg/react... build && node scripts/playground.mjs",
     "preview": "node scripts/playground.mjs --preview",
-    "dev:api": "node --import tsx examples/playground/server/main.ts"
+    "dev:api": "node --import tsx examples/playground/server/main.ts",
+    "dev:cube": "docker compose -f examples/playground/cube/compose.yml up -d --wait",
+    "stop:cube": "docker compose -f examples/playground/cube/compose.yml down",
+    "seed:cube": "docker compose -f examples/playground/cube/compose.yml exec -T postgres psql -U catalog_admin -d catalog -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/seed.sql",
+    "test:cube": "node --import tsx scripts/test-catalog-cube.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
