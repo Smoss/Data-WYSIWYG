@@ -506,7 +506,8 @@ that prop is omitted.
 ### Try OpenRouter in the playground
 
 Run `pnpm dev`, expand **AI assistant · Connect OpenRouter**, paste your key,
-choose a tool-capable model, and click **Connect assistant**. Try:
+and click **Connect assistant**. The example uses `z-ai/glm-5.3-flash` exclusively
+through `deepinfra/fp4`, with provider fallbacks disabled. Try:
 
 > Query the product catalog and build a sales dashboard with total revenue,
 > revenue by store, a product table, and a store filter.
@@ -518,13 +519,13 @@ endpoint. SQL fixture queries are limited to `SELECT * FROM demo.sales`; the
 assistant can use derived pipelines to aggregate its result.
 
 Requests go directly from the browser to OpenRouter's chat-completions API using
-streamed tool calls. The model list is loaded from OpenRouter and filtered for
-`tools` support. The key stays in the adapter's memory, is cleared from the input
+streamed tool calls. The playground model and provider route are fixed; if that
+route is unavailable, the request fails instead of switching providers. The key stays in the adapter's memory, is cleared from the input
 after connecting, and is released on disconnect/reload. It is never put in a build
 environment variable, browser storage, dashboard document, or saved record. Do not
 embed a shared application secret in a browser build; production hosts can supply
 an authenticated backend adapter instead. Model charges and provider data handling
-apply to the chosen OpenRouter model.
+apply to GLM-5.3 Flash on the configured provider.
 
 ### Host integration
 
@@ -536,7 +537,11 @@ import {
 } from "@data-wysiwyg/react";
 
 // Create once when the user connects; keep this instance stable across renders.
-const assistant = createOpenRouterAdapter({ apiKey: enteredKey, model: selectedModel });
+const assistant = createOpenRouterAdapter({
+  apiKey: enteredKey,
+  model: "z-ai/glm-5.3-flash",
+  provider: { only: ["deepinfra/fp4"], allow_fallbacks: false },
+});
 // <DashboardEditor {...state} connections={connections} assistant={assistant} />
 ```
 

@@ -3,11 +3,13 @@ import type { AssistantAdapter, AssistantToolCall } from "./types.js";
 export interface OpenRouterOptions {
   apiKey: string;
   model: string;
+  provider?: { only?: readonly string[]; allow_fallbacks?: boolean };
 }
 /** Browser-capable adapter. Keys are retained only by this object, never in messages. */
 export function createOpenRouterAdapter({
   apiKey,
   model,
+  provider,
 }: OpenRouterOptions): AssistantAdapter {
   return {
     async complete({ messages, tools, signal, onText }) {
@@ -26,7 +28,7 @@ export function createOpenRouterAdapter({
           body: JSON.stringify({
             model,
             stream: true,
-            provider: { require_parameters: true },
+            provider: { ...provider, require_parameters: true },
             messages: messages.map((m) => ({
               role: m.role,
               content: m.content,

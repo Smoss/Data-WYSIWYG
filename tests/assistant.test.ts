@@ -505,3 +505,33 @@ it("does not commit when the user edits during an async transformation", async (
   expect(host.commit).not.toHaveBeenCalled();
   runtime.dispose();
 });
+
+it("pins the requested OpenRouter model and provider without fallbacks", async () => {
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(
+      new Response(
+        'data: {"choices":[{"delta":{"content":"Ready"}}]}\n\ndata: [DONE]\n\n',
+      ),
+    );
+  const adapter = createOpenRouterAdapter({
+    apiKey: "test-key",
+    model: "z-ai/glm-5.3-flash",
+    provider: { only: ["deepinfra/fp4"], allow_fallbacks: false },
+  });
+  await adapter.complete({
+    messages: [],
+    tools: [],
+    signal: signal(),
+    onText: () => {},
+  });
+  expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
+    model: "z-ai/glm-5.3-flash",
+    stream: true,
+    provider: {
+      only: ["deepinfra/fp4"],
+      allow_fallbacks: false,
+      require_parameters: true,
+    },
+  });
+});

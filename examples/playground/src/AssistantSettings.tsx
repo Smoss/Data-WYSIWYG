@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   createOpenRouterAdapter,
-  listOpenRouterModels,
   type AssistantAdapter,
 } from "@data-wysiwyg/react";
 
@@ -11,40 +10,15 @@ export function AssistantSettings({
   onChange: (adapter: AssistantAdapter | undefined) => void;
 }) {
   const [key, setKey] = useState("");
-  const [model, setModel] = useState("");
-  const [models, setModels] = useState<Array<{ id: string; name: string }>>([]);
+  const model = "z-ai/glm-5.3-flash";
   const [enabled, setEnabled] = useState(false);
-  const [error, setError] = useState("");
-  const [load, setLoad] = useState(0);
-  const [expanded, setExpanded] = useState(false);
-  useEffect(() => {
-    if (!expanded) return;
-    const controller = new AbortController();
-    setError("");
-    listOpenRouterModels(controller.signal)
-      .then((items) => {
-        if (controller.signal.aborted) return;
-        setModels(items);
-        setModel((previous) => previous || items[0]?.id || "");
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setError(
-            "Could not load OpenRouter models. Check your connection and retry.",
-          );
-      });
-    return () => controller.abort();
-  }, [expanded, load]);
   function disconnect() {
     onChange(undefined);
     setEnabled(false);
     setKey("");
   }
   return (
-    <details
-      className="assistant-settings"
-      onToggle={(e) => setExpanded(e.currentTarget.open)}
-    >
+    <details className="assistant-settings">
       <summary>
         AI assistant ·{" "}
         {enabled ? "Connected to OpenRouter" : "Connect OpenRouter"}
@@ -52,14 +26,20 @@ export function AssistantSettings({
       <p>
         Use your OpenRouter key to build dashboards in chat. Requests go
         directly from this browser to OpenRouter. Connected data may be sent to
-        your selected model. Your key stays in memory until you disconnect or
-        reload.
+        GLM-5.3 Flash via DeepInfra FP4. Provider fallbacks are disabled. Your
+        key stays in memory until you disconnect or reload.
       </p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           if (key.trim() && model) {
-            onChange(createOpenRouterAdapter({ apiKey: key, model }));
+            onChange(
+              createOpenRouterAdapter({
+                apiKey: key,
+                model,
+                provider: { only: ["deepinfra/fp4"], allow_fallbacks: false },
+              }),
+            );
             setEnabled(true);
             setKey("");
           }
@@ -81,16 +61,7 @@ export function AssistantSettings({
         </label>
         <label>
           AI model
-          <select value={model} onChange={(e) => setModel(e.target.value)}>
-            {!models.length && (
-              <option value="">Loading tool-capable models…</option>
-            )}
-            {models.map((m) => (
-              <option value={m.id} key={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
+          <input value={model} readOnly />
         </label>
         <button disabled={!key.trim() || !model} type="submit">
           {enabled ? "Reconnect assistant" : "Connect assistant"}
@@ -99,14 +70,6 @@ export function AssistantSettings({
           <button type="button" onClick={disconnect}>
             Disconnect assistant
           </button>
-        )}
-        {error && (
-          <>
-            <p role="alert">{error}</p>
-            <button type="button" onClick={() => setLoad(load + 1)}>
-              Reload models
-            </button>
-          </>
         )}
       </form>
     </details>

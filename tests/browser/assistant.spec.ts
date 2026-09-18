@@ -16,31 +16,13 @@ function widget(title = "AI revenue") {
   };
 }
 async function connect(page: Page) {
-  await page.route("https://openrouter.ai/api/v1/models", (route) =>
-    route.fulfill({
-      json: {
-        data: [
-          {
-            id: "test/tools",
-            name: "Test tools",
-            supported_parameters: ["tools"],
-          },
-          {
-            id: "test/no-tools",
-            name: "Not tool capable",
-            supported_parameters: [],
-          },
-        ],
-      },
-    }),
-  );
   await page.goto("/");
   await page.getByRole("button", { name: "New document", exact: true }).click();
   await page
     .getByText("AI assistant · Connect OpenRouter", { exact: true })
     .click();
   await page.getByLabel("OpenRouter API key").fill("test-browser-key");
-  await expect(page.getByLabel("AI model")).toHaveValue("test/tools");
+  await expect(page.getByLabel("AI model")).toHaveValue("z-ai/glm-5.3-flash");
   await page
     .getByRole("button", { name: "Connect assistant", exact: true })
     .click();
@@ -79,6 +61,12 @@ for (const protocol of ["sql", "graphql", "mcp", "catalog"] as const) {
       "https://openrouter.ai/api/v1/chat/completions",
       async (route) => {
         const request = route.request().postDataJSON();
+        expect(request.model).toBe("z-ai/glm-5.3-flash");
+        expect(request.provider).toEqual({
+          only: ["deepinfra/fp4"],
+          allow_fallbacks: false,
+          require_parameters: true,
+        });
         const last = request.messages.at(-1);
         const result =
           last.role === "tool" ? JSON.parse(last.content) : undefined;
