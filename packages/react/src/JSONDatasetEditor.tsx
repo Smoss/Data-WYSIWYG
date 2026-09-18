@@ -6,14 +6,12 @@ import type {
   GraphQLDatasetQuery,
   MCPDatasetQuery,
 } from "@data-wysiwyg/document";
-import { transformJSONResponse } from "@data-wysiwyg/worker";
+import { fetchJSONQuery, transformQueryResult } from "@data-wysiwyg/assistant";
 import {
   type GraphQLConnection,
   type MCPConnection,
   type TypedQueryEditorProps,
 } from "./QueryDatasetEditor.js";
-import { mcpRequest, mcpResponseJSON } from "./mcp.js";
-import { graphqlRequest, graphqlResponseJSON } from "./graphql.js";
 import { QuerySessionContext, jsonRequestKey } from "./queryState.js";
 
 type Source = Omit<Extract<Dataset, { kind: "source" }>, "query"> & {
@@ -90,18 +88,7 @@ export function JSONDatasetEditor(
         let entry = session.responses.get(datasetId);
         if (fetchResponse) {
           const connection = state.connection!;
-          let responseJSON: string;
-          if (executed.kind === "graphql" && connection.kind === "graphql") {
-            responseJSON = graphqlResponseJSON(
-              await connection.connector.execute(graphqlRequest(executed)),
-            );
-          } else if (executed.kind === "mcp" && connection.kind === "mcp") {
-            responseJSON = mcpResponseJSON(
-              await connection.connector.execute(mcpRequest(executed)),
-            );
-          } else {
-            throw new Error("Connection does not match the dataset protocol.");
-          }
+          const responseJSON = await fetchJSONQuery(executed, connection);
           if (!isCurrent()) return;
           entry = {
             generation: startedGeneration,
@@ -122,10 +109,11 @@ export function JSONDatasetEditor(
           throw new Error(
             "Fetch this query before applying its transformation.",
           );
-        const result = await transformJSONResponse(
+        const result = await transformQueryResult(
           executed.transformation,
           entry.responseJSON,
           current.current.props.transformationOptions,
+          current.current.props.executionOptions,
         );
         if (!isCurrent()) return;
         const maxRows =

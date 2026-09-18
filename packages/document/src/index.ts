@@ -217,6 +217,8 @@ const schema = z.object({
   datasets: z.array(dataset),
   widgets: z.array(widget),
 });
+/** Shared authoring schemas for integrations such as the dashboard assistant. */
+export { step as stepSchema, widget as widgetSchema };
 export function validateDocument(input: unknown): DashboardDocument {
   const doc = schema.parse(input) as DashboardDocument;
   for (const [label, items] of [

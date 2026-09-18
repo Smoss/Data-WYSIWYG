@@ -12,6 +12,7 @@
     "types": ["node"],
     "baseUrl": ".",
     "paths": {
+      "@data-wysiwyg/assistant": ["packages/assistant/src/index.ts"],
       "@data-wysiwyg/data": ["packages/data/src/index.ts"],
       "@data-wysiwyg/document": ["packages/document/src/index.ts"],
       "@data-wysiwyg/worker": ["packages/worker/src/index.ts"],

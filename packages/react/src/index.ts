@@ -24,3 +24,11 @@ export type {
 } from "./QueryDatasetEditor.js";
 
 export type { TransformationOptions } from "@data-wysiwyg/worker";
+
+export type {
+  AssistantAdapter,
+  AssistantMessage,
+  AssistantTool,
+  AssistantToolCall,
+  AssistantMCPTool,
+} from "@data-wysiwyg/assistant";

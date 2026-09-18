@@ -1,3 +1,5 @@
+import { AssistantPanel } from "./AssistantPanel.js";
+import type { AssistantAdapter } from "@data-wysiwyg/assistant";
 import { groupConnections } from "./connections.js";
 import { reconcileJSONCache } from "./queryState.js";
 import { MCP_STARTER } from "./mcp.js";
@@ -60,6 +62,7 @@ function datasetLabel(dataset: Dataset): string {
   }
 }
 export interface DashboardEditorProps extends ControlledProps {
+  assistant?: AssistantAdapter;
   transformationOptions?: TransformationOptions;
   connections?: readonly Connection[];
   workerFactory?: WorkerFactory;
@@ -81,6 +84,7 @@ export function DashboardEditor({
   slots,
   connections = [],
   transformationOptions,
+  assistant,
 }: DashboardEditorProps) {
   const history = useDocumentHistory(value, onChange);
   const engine = useEngine(value, workerFactory, executionOptions);
@@ -102,7 +106,15 @@ export function DashboardEditor({
   const dataset =
       value.datasets.find((d) => d.id === datasetId) ?? value.datasets[0],
     widget = value.widgets.find((w) => w.id === selected);
-  const commit = history.commit;
+  const live = useRef({ value, revision: 0 });
+  if (live.current.value !== value) {
+    live.current = { value, revision: live.current.revision + 1 };
+  }
+  const commit = (next: DashboardDocument) => {
+    if (next !== live.current.value)
+      live.current = { value: next, revision: live.current.revision + 1 };
+    history.commit(next);
+  };
   function addWidget(type: WidgetType) {
     const w = createWidget(type, dataset?.id ?? "");
     const columns = engine.result?.datasets[w.datasetId]?.columns ?? [];
@@ -309,6 +321,27 @@ export function DashboardEditor({
             {slots?.toolbar?.({ value, onChange: commit })}
           </div>
         </header>
+        {assistant && (
+          <AssistantPanel
+            key={history.session}
+            adapter={assistant}
+            host={{
+              getDocument: () => live.current.value,
+              getRevision: () => live.current.revision,
+              getConnections: () => connections,
+              commit: (next, revision) => {
+                if (revision !== live.current.revision)
+                  throw new Error(
+                    "Dashboard changed. Inspect it again before editing.",
+                  );
+                commit(next);
+              },
+              workerFactory,
+              executionOptions,
+              transformationOptions,
+            }}
+          />
+        )}
         <div className="dw-workspace">
           <aside className="dw-sidebar">
             <h3>
