@@ -10,7 +10,7 @@ export function AssistantSettings({
   onChange: (adapter: AssistantAdapter | undefined) => void;
 }) {
   const [key, setKey] = useState("");
-  const model = "z-ai/glm-5.3-flash";
+  const model = "openrouter/auto";
   const [enabled, setEnabled] = useState(false);
   function disconnect() {
     onChange(undefined);
@@ -26,8 +26,8 @@ export function AssistantSettings({
       <p>
         Use your OpenRouter key to build dashboards in chat. Requests go
         directly from this browser to OpenRouter. Connected data may be sent to
-        GLM-5.3 Flash via DeepInfra FP4. Provider fallbacks are disabled. Your
-        key stays in memory until you disconnect or reload.
+        the model selected by OpenRouter Auto. Your key stays in memory until
+        you disconnect or reload.
       </p>
       <form
         onSubmit={(e) => {
@@ -37,7 +37,6 @@ export function AssistantSettings({
               createOpenRouterAdapter({
                 apiKey: key,
                 model,
-                provider: { only: ["deepinfra/fp4"], allow_fallbacks: false },
               }),
             );
             setEnabled(true);

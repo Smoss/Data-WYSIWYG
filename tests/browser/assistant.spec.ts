@@ -22,7 +22,7 @@ async function connect(page: Page) {
     .getByText("AI assistant · Connect OpenRouter", { exact: true })
     .click();
   await page.getByLabel("OpenRouter API key").fill("test-browser-key");
-  await expect(page.getByLabel("AI model")).toHaveValue("z-ai/glm-5.3-flash");
+  await expect(page.getByLabel("AI model")).toHaveValue("openrouter/auto");
   await page
     .getByRole("button", { name: "Connect assistant", exact: true })
     .click();
@@ -61,10 +61,8 @@ for (const protocol of ["sql", "graphql", "mcp", "catalog"] as const) {
       "https://openrouter.ai/api/v1/chat/completions",
       async (route) => {
         const request = route.request().postDataJSON();
-        expect(request.model).toBe("z-ai/glm-5.3-flash");
+        expect(request.model).toBe("openrouter/auto");
         expect(request.provider).toEqual({
-          only: ["deepinfra/fp4"],
-          allow_fallbacks: false,
           require_parameters: true,
         });
         const last = request.messages.at(-1);

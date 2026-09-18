@@ -535,3 +535,20 @@ it("pins the requested OpenRouter model and provider without fallbacks", async (
     },
   });
 });
+
+it("uses OpenRouter Auto without restricting providers or disabling fallbacks", async () => {
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(
+      new Response(
+        'data: {"choices":[{"delta":{"content":"Ready"}}]}\n\ndata: [DONE]\n\n',
+      ),
+    );
+  await createOpenRouterAdapter({
+    apiKey: "test",
+    model: "openrouter/auto",
+  }).complete({ messages: [], tools: [], signal: signal(), onText: () => {} });
+  const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+  expect(request.model).toBe("openrouter/auto");
+  expect(request.provider).toEqual({ require_parameters: true });
+});
