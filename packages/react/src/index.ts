@@ -25,10 +25,6 @@ export type {
 
 export type { TransformationOptions } from "@data-wysiwyg/worker";
 
-export {
-  createOpenRouterAdapter,
-  listOpenRouterModels,
-} from "@data-wysiwyg/assistant";
 export type {
   AssistantAdapter,
   AssistantMessage,

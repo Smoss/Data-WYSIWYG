@@ -529,18 +529,29 @@ apply to the model and provider selected by OpenRouter.
 
 ### Host integration
 
-```tsx
-import {
-  DashboardEditor,
-  createOpenRouterAdapter,
-  type AssistantAdapter,
-} from "@data-wysiwyg/react";
+The reusable assistant and React packages are provider-neutral. The host supplies
+an `AssistantAdapter`; the library does not choose an AI provider, read its keys,
+or call a model endpoint itself. The OpenRouter implementation lives only in
+`examples/playground/src/openrouter.ts` and is imported by the playground's settings.
+It is not exported by either library package.
 
-// Create once when the user connects; keep this instance stable across renders.
-const assistant = createOpenRouterAdapter({
-  apiKey: enteredKey,
-  model: "openrouter/auto",
-});
+```tsx
+import { DashboardEditor, type AssistantAdapter } from "@data-wysiwyg/react";
+
+// Keep this adapter stable across renders. The host implements this endpoint
+// using its chosen AI provider and returns the AssistantAdapter response shape.
+const assistant: AssistantAdapter = {
+  async complete({ messages, tools, signal }) {
+    const response = await fetch("/api/assistant/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages, tools }),
+      signal,
+    });
+    if (!response.ok) throw new Error(`Assistant request failed (${response.status}).`);
+    return response.json();
+  },
+};
 // <DashboardEditor {...state} connections={connections} assistant={assistant} />
 ```
 
@@ -550,8 +561,9 @@ const assistant = createOpenRouterAdapter({
 `toolCallId` for results. Stream text through `onText`; returning only the final
 content also works. Propagate `signal` to the model request. Preserve opaque
 `providerMetadata` across tool rounds when your provider requires continuation
-data; it is not displayed or saved. OpenRouter's adapter handles its reasoning
-continuation metadata automatically.
+data; it is not displayed or saved. The playground's OpenRouter adapter handles its reasoning
+continuation metadata automatically; the runtime passes this opaque field through
+without interpreting provider-specific keys.
 
 A backend adapter receives messages/tool definitions, calls the selected provider,
 and returns text and tool requests in this contract. The browser runtime executes

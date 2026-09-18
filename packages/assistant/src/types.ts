@@ -26,7 +26,7 @@ export interface AssistantTool {
   description: string;
   parameters: Record<string, unknown>;
 }
-/** Implement on the host (usually over authenticated HTTP), or use OpenRouter locally. */
+/** Host-supplied model transport; implement with any provider, SDK, or backend. */
 export interface AssistantAdapter {
   complete(request: {
     messages: readonly AssistantMessage[];

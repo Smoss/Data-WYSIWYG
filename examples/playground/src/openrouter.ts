@@ -1,4 +1,4 @@
-import type { AssistantAdapter, AssistantToolCall } from "./types.js";
+import type { AssistantAdapter, AssistantToolCall } from "@data-wysiwyg/react";
 
 export interface OpenRouterOptions {
   apiKey: string;

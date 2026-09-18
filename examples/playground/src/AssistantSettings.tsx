@@ -1,8 +1,6 @@
 import { useState } from "react";
-import {
-  createOpenRouterAdapter,
-  type AssistantAdapter,
-} from "@data-wysiwyg/react";
+import type { AssistantAdapter } from "@data-wysiwyg/react";
+import { createOpenRouterAdapter } from "./openrouter";
 
 export function AssistantSettings({
   onChange,
