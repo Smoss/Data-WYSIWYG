@@ -20,6 +20,7 @@ export type {
   Connection,
   SQLConnection,
   GraphQLConnection,
+  MCPConnection,
 } from "./QueryDatasetEditor.js";
 
 export type { TransformationOptions } from "@data-wysiwyg/worker";

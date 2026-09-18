@@ -1,27 +1,34 @@
 import { useQueryExecution } from "./useQueryExecution.js";
 import { useContext, useId, useState } from "react";
 import { DataFrame } from "@data-wysiwyg/data";
-import type { Dataset, GraphQLDatasetQuery } from "@data-wysiwyg/document";
-import { transformGraphQLResponse } from "@data-wysiwyg/worker";
+import type {
+  Dataset,
+  GraphQLDatasetQuery,
+  MCPDatasetQuery,
+} from "@data-wysiwyg/document";
+import { transformJSONResponse } from "@data-wysiwyg/worker";
 import {
   type GraphQLConnection,
+  type MCPConnection,
   type TypedQueryEditorProps,
 } from "./QueryDatasetEditor.js";
+import { mcpRequest, mcpResponseJSON } from "./mcp.js";
 import { graphqlRequest, graphqlResponseJSON } from "./graphql.js";
-import { QuerySessionContext, graphqlRequestKey } from "./queryState.js";
+import { QuerySessionContext, jsonRequestKey } from "./queryState.js";
 
 type Source = Omit<Extract<Dataset, { kind: "source" }>, "query"> & {
-  query: GraphQLDatasetQuery;
+  query: GraphQLDatasetQuery | MCPDatasetQuery;
 };
-export function GraphQLDatasetEditor(
-  props: TypedQueryEditorProps<GraphQLConnection>,
+export function JSONDatasetEditor(
+  props: TypedQueryEditorProps<GraphQLConnection | MCPConnection>,
 ) {
   const fieldId = useId();
   const session = useContext(QuerySessionContext)!;
   const [, refresh] = useState(0);
   const dataset = props.value.datasets.find((d) => d.id === props.datasetId);
   const source =
-    dataset?.kind === "source" && dataset.query?.kind === "graphql"
+    dataset?.kind === "source" &&
+    (dataset.query?.kind === "graphql" || dataset.query?.kind === "mcp")
       ? (dataset as Source)
       : undefined;
   const query = source?.query;
@@ -46,7 +53,7 @@ export function GraphQLDatasetEditor(
     query &&
     connection &&
     stored.generation === generation &&
-    stored.key === graphqlRequestKey(query) &&
+    stored.key === jsonRequestKey(query) &&
     stored.connector === connection.connector
       ? stored
       : undefined;
@@ -63,11 +70,11 @@ export function GraphQLDatasetEditor(
     state.props = { ...state.props, value: next };
     state.props.onChange(next);
   }
-  function edit(patch: Partial<GraphQLDatasetQuery>) {
+  function edit(patch: Partial<GraphQLDatasetQuery | MCPDatasetQuery>) {
     const state = current.current;
     if (!state.source) return;
-    const next = { ...state.source.query, ...patch };
-    if (graphqlRequestKey(next) !== graphqlRequestKey(state.source.query))
+    const next = { ...state.source.query, ...patch } as Source["query"];
+    if (jsonRequestKey(next) !== jsonRequestKey(state.source.query))
       session.responses.delete(state.props.datasetId);
     execution.invalidate();
     emit({ ...state.source, query: next });
@@ -82,14 +89,25 @@ export function GraphQLDatasetEditor(
       async ({ isCurrent, generation: startedGeneration }) => {
         let entry = session.responses.get(datasetId);
         if (fetchResponse) {
-          const request = graphqlRequest(executed);
-          const response = await connector.execute(request);
+          const connection = state.connection!;
+          let responseJSON: string;
+          if (executed.kind === "graphql" && connection.kind === "graphql") {
+            responseJSON = graphqlResponseJSON(
+              await connection.connector.execute(graphqlRequest(executed)),
+            );
+          } else if (executed.kind === "mcp" && connection.kind === "mcp") {
+            responseJSON = mcpResponseJSON(
+              await connection.connector.execute(mcpRequest(executed)),
+            );
+          } else {
+            throw new Error("Connection does not match the dataset protocol.");
+          }
           if (!isCurrent()) return;
           entry = {
             generation: startedGeneration,
             connector,
-            key: graphqlRequestKey(executed),
-            responseJSON: graphqlResponseJSON(response),
+            key: jsonRequestKey(executed),
+            responseJSON,
             fetchedAt: new Date().toISOString(),
           };
           session.responses.set(datasetId, entry);
@@ -99,12 +117,12 @@ export function GraphQLDatasetEditor(
           !entry ||
           entry.generation !== startedGeneration ||
           entry.connector !== connector ||
-          entry.key !== graphqlRequestKey(executed)
+          entry.key !== jsonRequestKey(executed)
         )
           throw new Error(
             "Fetch this query before applying its transformation.",
           );
-        const result = await transformGraphQLResponse(
+        const result = await transformJSONResponse(
           executed.transformation,
           entry.responseJSON,
           current.current.props.transformationOptions,
@@ -136,7 +154,7 @@ export function GraphQLDatasetEditor(
               fetchedAt: entry.fetchedAt,
               completedAt: new Date().toISOString(),
             },
-          },
+          } as Source["query"],
         });
         return changed.length
           ? `Output schema changed: ${changed.map((c) => c.name).join(", ")}. Check dependent transformations and widgets.`
@@ -148,12 +166,12 @@ export function GraphQLDatasetEditor(
   const lastRun = query.lastRun;
   const changed =
     !lastRun ||
-    graphqlRequestKey(lastRun) !== graphqlRequestKey(query) ||
+    jsonRequestKey(lastRun) !== jsonRequestKey(query) ||
     lastRun.transformation !== query.transformation;
   return (
     <section
       className={`dw-query ${props.className ?? ""}`}
-      aria-label="GraphQL query"
+      aria-label={query.kind === "mcp" ? "MCP tool" : "GraphQL query"}
     >
       {configurationError && <p role="alert">{configurationError}</p>}
       <label>
@@ -180,34 +198,59 @@ export function GraphQLDatasetEditor(
         </p>
       )}
       <div className="dw-sql dw-graphql-fields">
-        <div className="dw-graphql-field">
-          <label htmlFor={`${fieldId}-query`}>GraphQL</label>
-          <textarea
-            id={`${fieldId}-query`}
-            spellCheck={false}
-            rows={8}
-            value={query.query}
-            onChange={(e) => edit({ query: e.target.value })}
-          />
-        </div>
-        <div className="dw-graphql-field">
-          <label htmlFor={`${fieldId}-variables`}>Variables (JSON)</label>
-          <textarea
-            id={`${fieldId}-variables`}
-            spellCheck={false}
-            rows={4}
-            value={query.variables}
-            onChange={(e) => edit({ variables: e.target.value })}
-          />
-        </div>
-        <div className="dw-graphql-field">
-          <label htmlFor={`${fieldId}-operation`}>Operation name</label>
-          <input
-            id={`${fieldId}-operation`}
-            value={query.operationName ?? ""}
-            onChange={(e) => edit({ operationName: e.target.value })}
-          />
-        </div>
+        {query.kind === "graphql" ? (
+          <>
+            <div className="dw-graphql-field">
+              <label htmlFor={`${fieldId}-query`}>GraphQL</label>
+              <textarea
+                id={`${fieldId}-query`}
+                spellCheck={false}
+                rows={8}
+                value={query.query}
+                onChange={(e) => edit({ query: e.target.value })}
+              />
+            </div>
+            <div className="dw-graphql-field">
+              <label htmlFor={`${fieldId}-variables`}>Variables (JSON)</label>
+              <textarea
+                id={`${fieldId}-variables`}
+                spellCheck={false}
+                rows={4}
+                value={query.variables}
+                onChange={(e) => edit({ variables: e.target.value })}
+              />
+            </div>
+            <div className="dw-graphql-field">
+              <label htmlFor={`${fieldId}-operation`}>Operation name</label>
+              <input
+                id={`${fieldId}-operation`}
+                value={query.operationName ?? ""}
+                onChange={(e) => edit({ operationName: e.target.value })}
+              />
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="dw-graphql-field">
+              <label htmlFor={`${fieldId}-tool`}>Tool name</label>
+              <input
+                id={`${fieldId}-tool`}
+                value={query.tool}
+                onChange={(e) => edit({ tool: e.target.value })}
+              />
+            </div>
+            <div className="dw-graphql-field">
+              <label htmlFor={`${fieldId}-arguments`}>Arguments (JSON)</label>
+              <textarea
+                id={`${fieldId}-arguments`}
+                spellCheck={false}
+                rows={4}
+                value={query.arguments}
+                onChange={(e) => edit({ arguments: e.target.value })}
+              />
+            </div>
+          </>
+        )}
         <div className="dw-graphql-field">
           <label htmlFor={`${fieldId}-transformation`}>
             JavaScript transformation
@@ -229,7 +272,11 @@ export function GraphQLDatasetEditor(
       <div className="dw-query-actions">
         <button
           type="button"
-          disabled={pending || !connection || !query.query.trim()}
+          disabled={
+            pending ||
+            !connection ||
+            !(query.kind === "graphql" ? query.query : query.tool).trim()
+          }
           onClick={() => void run(true)}
         >
           {pending ? "Running…" : lastRun ? "Refresh" : "Run"}
@@ -251,7 +298,9 @@ export function GraphQLDatasetEditor(
       {feedback.notice && <p role="status">{feedback.notice}</p>}
       {cached && (
         <details>
-          <summary>Raw GraphQL response</summary>
+          <summary>
+            Raw {query.kind === "graphql" ? "GraphQL" : "MCP"} response
+          </summary>
           <pre className="dw-graphql-response">
             {JSON.stringify(JSON.parse(cached.responseJSON), null, 2)}
           </pre>

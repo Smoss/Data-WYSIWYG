@@ -1,4 +1,8 @@
-import type { Connector, GraphQLConnector } from "@data-wysiwyg/data";
+import type {
+  Connector,
+  GraphQLConnector,
+  MCPConnector,
+} from "@data-wysiwyg/data";
 
 export interface SQLConnection {
   kind: "sql";
@@ -12,7 +16,13 @@ export interface GraphQLConnection {
   name: string;
   connector: GraphQLConnector;
 }
-export type Connection = SQLConnection | GraphQLConnection;
+export interface MCPConnection {
+  kind: "mcp";
+  id: string;
+  name: string;
+  connector: MCPConnector;
+}
+export type Connection = SQLConnection | GraphQLConnection | MCPConnection;
 
 export function connectionError(connections: readonly Connection[]) {
   const ids = new Set<string>();
@@ -27,10 +37,14 @@ export function connectionError(connections: readonly Connection[]) {
 export function groupConnections(connections: readonly Connection[]) {
   const sql: SQLConnection[] = [];
   const graphql: GraphQLConnection[] = [];
+  const mcp: MCPConnection[] = [];
   for (const connection of connections) {
     switch (connection.kind) {
       case "sql":
         sql.push(connection);
+        break;
+      case "mcp":
+        mcp.push(connection);
         break;
       case "graphql":
         graphql.push(connection);
@@ -41,5 +55,5 @@ export function groupConnections(connections: readonly Connection[]) {
       }
     }
   }
-  return { sql, graphql, error: connectionError(connections) };
+  return { sql, graphql, mcp, error: connectionError(connections) };
 }

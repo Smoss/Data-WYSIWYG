@@ -1,5 +1,6 @@
 import { groupConnections } from "./connections.js";
-import { reconcileGraphQLCache } from "./queryState.js";
+import { reconcileJSONCache } from "./queryState.js";
+import { MCP_STARTER } from "./mcp.js";
 import { GRAPHQL_STARTER } from "./graphql.js";
 import { widgetTypes, isFilterWidgetType } from "@data-wysiwyg/document";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -42,6 +43,8 @@ function datasetLabel(dataset: Dataset): string {
       switch (kind) {
         case "sql":
           return "SQL";
+        case "mcp":
+          return "MCP";
         case "graphql":
           return "GQL";
         default: {
@@ -89,7 +92,7 @@ export function DashboardEditor({
     }
   }, [querySession, history.session]);
   useLayoutEffect(() => {
-    reconcileGraphQLCache(querySession, value, connections);
+    reconcileJSONCache(querySession, value, connections);
   });
   const availableConnections = groupConnections(connections);
   const configError = availableConnections.error;
@@ -131,6 +134,16 @@ export function DashboardEditor({
       case "sql":
         name = "Database query";
         query = { kind: "sql", connectionId: connection.id, sql: "" };
+        break;
+      case "mcp":
+        name = "MCP tool";
+        query = {
+          kind: "mcp",
+          connectionId: connection.id,
+          tool: "",
+          arguments: "{}",
+          transformation: MCP_STARTER,
+        };
         break;
       case "graphql":
         name = "GraphQL query";
@@ -276,6 +289,15 @@ export function DashboardEditor({
                 onClick={() => addQueryDataset("graphql")}
               >
                 GraphQL query
+              </button>
+            )}
+            {availableConnections.mcp.length > 0 && (
+              <button
+                type="button"
+                disabled={!!configError}
+                onClick={() => addQueryDataset("mcp")}
+              >
+                MCP tool
               </button>
             )}
             <FileUpload

@@ -1,6 +1,7 @@
 import {
   sqlDefinitionSchema,
   graphqlDefinitionSchema,
+  mcpDefinitionSchema,
   queryRunSchema,
 } from "./queries.js";
 import { z } from "zod";
@@ -59,6 +60,7 @@ export type ConnectorUsageRecord = {
 } & (
   | Omit<Extract<DatasetQuery, { kind: "sql" }>, "lastRun">
   | Omit<Extract<DatasetQuery, { kind: "graphql" }>, "lastRun">
+  | Omit<Extract<DatasetQuery, { kind: "mcp" }>, "lastRun">
 );
 export interface DashboardRecords {
   dashboard: DashboardRecord;
@@ -155,6 +157,7 @@ const recordsSchema = z.object({
     z.union([
       sqlDefinitionSchema.extend({ ...owner, datasetId: id }),
       graphqlDefinitionSchema.extend({ ...owner, datasetId: id }),
+      mcpDefinitionSchema.extend({ ...owner, datasetId: id }),
     ]),
   ),
 });

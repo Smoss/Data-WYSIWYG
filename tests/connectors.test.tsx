@@ -624,7 +624,7 @@ it.each([false, true])(
     const initial = fixture();
     const source = initial.datasets[0];
     if (source.kind !== "source") throw new Error();
-    if (source.query?.kind === "graphql")
+    if (source.query?.kind !== "sql")
       throw new Error("Expected SQL fixture");
     source.query!.lastRun = {
       kind: "sql",

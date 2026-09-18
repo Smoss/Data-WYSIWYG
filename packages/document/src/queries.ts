@@ -13,6 +13,19 @@ export const graphqlDefinitionSchema = z.object({
   operationName: z.string().optional(),
   transformation: z.string(),
 });
+export const mcpDefinitionSchema = z.object({
+  kind: z.literal("mcp"),
+  connectionId: z.string(),
+  tool: z.string(),
+  arguments: z.string(),
+  transformation: z.string(),
+});
+export const mcpRunSchema = mcpDefinitionSchema.extend({
+  connectionId: z.string().min(1),
+  tool: z.string().min(1),
+  fetchedAt: z.string().datetime(),
+  completedAt: z.string().datetime(),
+});
 export const sqlRunSchema = sqlDefinitionSchema.extend({
   connectionId: z.string().min(1),
   sql: z.string().min(1),
@@ -24,8 +37,13 @@ export const graphqlRunSchema = graphqlDefinitionSchema.extend({
   fetchedAt: z.string().datetime(),
   completedAt: z.string().datetime(),
 });
-export const queryRunSchema = z.union([sqlRunSchema, graphqlRunSchema]);
+export const queryRunSchema = z.union([
+  sqlRunSchema,
+  graphqlRunSchema,
+  mcpRunSchema,
+]);
 export const datasetQuerySchema = z.union([
+  mcpDefinitionSchema.extend({ lastRun: mcpRunSchema.optional() }),
   sqlDefinitionSchema.extend({ lastRun: sqlRunSchema.optional() }),
   graphqlDefinitionSchema.extend({ lastRun: graphqlRunSchema.optional() }),
 ]);
@@ -35,4 +53,8 @@ export type SQLDatasetQuery = z.infer<typeof sqlDefinitionSchema> & {
 export type GraphQLDatasetQuery = z.infer<typeof graphqlDefinitionSchema> & {
   lastRun?: z.infer<typeof graphqlRunSchema>;
 };
-export type DatasetQuery = SQLDatasetQuery | GraphQLDatasetQuery;
+export type MCPDatasetQuery = z.infer<typeof mcpDefinitionSchema> & {
+  lastRun?: z.infer<typeof mcpRunSchema>;
+};
+export type DatasetQuery =
+  SQLDatasetQuery | GraphQLDatasetQuery | MCPDatasetQuery;

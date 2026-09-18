@@ -181,5 +181,5 @@ export class EngineClient {
   }
 }
 
-export { transformGraphQLResponse } from "./transformation.js";
+export { transformGraphQLResponse, transformJSONResponse } from "./transformation.js";
 export type { TransformationOptions } from "./transformation.js";
